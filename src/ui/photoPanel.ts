@@ -14,11 +14,6 @@ import { createScalePanel } from '@/ui/scalePanel';
 import { createFramePanel } from '@/ui/framePanel';
 import { photoState } from '@/core/photoState';
 
-/** 背景の画像がまだ無いときの案内。キャンバスの案内（ui/photoEmpty.ts）が使う */
-export const IDLE_MESSAGE = '選択した画像の上に家具を置くことができます';
-/** 形式と大きさのどちらでも起こる。利用者にできることを先に出す。キャンバスの案内も使う */
-export const FAILED_MESSAGE = '背景の画像を読み込めませんでした。別の画像をお試しください';
-
 export function createPhotoPanel(): HTMLElement {
   const panel = document.createElement('div');
   panel.className = 'photo';

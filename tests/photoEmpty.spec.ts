@@ -4,9 +4,9 @@ import { enterEditor } from './helpers';
 /**
  * 写真モードの「写真が無いとき」（docs/requirements/photo-mode-empty.md）。
  *
- * 作り替え（docs/design/photo-mode-empty.md）の前に、今の動きを確かめておくテスト。
- * 作り替えたあとも、ここが通り続けることを確かめる。
- * 背景を差し替える関数の名前など、作り替えで変わる呼び方は、作り替えのときに合わせて直す
+ * 作り替え（docs/design/photo-mode-empty.md）の前に、そのときの動きを確かめるために書いたテスト。
+ * 作り替えたあとも、ここが通り続けることを確かめる
+ * （作り替えで変わった呼び方は合わせて直した。背景を差し替える関数 setBackground → replaceBackgroundPhoto）
  */
 
 /** 画面の真ん中の案内（背景の画像を選ぶ） */
@@ -172,7 +172,7 @@ test.describe('背景の差し替え', () => {
   test('差し替えている途中は「読み込み中」になり、描けたら「写真あり」になる', async ({ page }) => {
     await openEmpty(page);
     const statuses = await page.evaluate(async () => {
-      const { photoState, setBackground } = await import('/src/core/photoState.ts');
+      const { photoState, replaceBackgroundPhoto } = await import('/src/core/photoState.ts');
       const seen: string[] = [];
       const stop = photoState.subscribe((s) => {
         if (seen[seen.length - 1] !== s.backgroundStatus) seen.push(s.backgroundStatus);
@@ -181,7 +181,7 @@ test.describe('背景の差し替え', () => {
       canvas.width = 64;
       canvas.height = 48;
       const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!), 'image/png'));
-      await setBackground(new File([blob], 'room.png', { type: 'image/png' }));
+      await replaceBackgroundPhoto(new File([blob], 'room.png', { type: 'image/png' }));
       stop();
       return seen;
     });
@@ -194,8 +194,8 @@ test.describe('背景の差し替え', () => {
     await fillPreviousPhotoData(page);
     const before = await photoFields(page);
     await page.evaluate(async () => {
-      const { setBackground } = await import('/src/core/photoState.ts');
-      await setBackground(new File(['これは画像ではない'], 'broken.jpg', { type: 'image/jpeg' }));
+      const { replaceBackgroundPhoto } = await import('/src/core/photoState.ts');
+      await replaceBackgroundPhoto(new File(['これは画像ではない'], 'broken.jpg', { type: 'image/jpeg' }));
     });
     const after = await photoFields(page);
     expect(after.backgroundStatus).toBe('failed');
@@ -208,7 +208,7 @@ test.describe('背景の差し替え', () => {
   test('写真に焦点距離（EXIF）が記録されていれば、それで画角が決まる', async ({ page }) => {
     await openEmpty(page);
     const result = await page.evaluate(async () => {
-      const { photoState, setBackground } = await import('/src/core/photoState.ts');
+      const { photoState, replaceBackgroundPhoto } = await import('/src/core/photoState.ts');
       const { vfovFromFocal35 } = await import('/src/core/exifFocal.ts');
       const canvas = document.createElement('canvas');
       canvas.width = 64;
@@ -235,7 +235,7 @@ test.describe('背景の差し替え', () => {
       app1.set([0xff, 0xe1, 0, 2 + 6 + 44, 0x45, 0x78, 0x69, 0x66, 0, 0]);
       app1.set(new Uint8Array(tiff.buffer), 10);
       const withExif = new Blob([jpeg.slice(0, 2), app1, jpeg.slice(2)], { type: 'image/jpeg' });
-      await setBackground(new File([withExif], 'room.jpg', { type: 'image/jpeg' }));
+      await replaceBackgroundPhoto(new File([withExif], 'room.jpg', { type: 'image/jpeg' }));
       const { vfovDeg, backgroundAspect, lensFocal35 } = photoState.get();
       return { vfovDeg, lensFocal35, expected: vfovFromFocal35(28, backgroundAspect!) };
     });
@@ -248,12 +248,12 @@ test.describe('背景の差し替え', () => {
     await showPhotoA(page);
     await fillPreviousPhotoData(page);
     await page.evaluate(async () => {
-      const { setBackground } = await import('/src/core/photoState.ts');
+      const { replaceBackgroundPhoto } = await import('/src/core/photoState.ts');
       const canvas = document.createElement('canvas');
       canvas.width = 64;
       canvas.height = 48;
       const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!), 'image/png'));
-      await setBackground(new File([blob], 'room-b.png', { type: 'image/png' }));
+      await replaceBackgroundPhoto(new File([blob], 'room-b.png', { type: 'image/png' }));
     });
     const after = await photoFields(page);
     const defaults = await page.evaluate(async () => {

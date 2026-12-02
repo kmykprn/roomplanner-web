@@ -303,13 +303,17 @@ function placementInFront(size: [number, number, number]): [number, number, numb
 }
 
 /**
- * 背景の写真を差し替える。
+ * 背景の写真を、ユーザーが選んだ写真に差し替える。差し替えられたら true、描けなければ false を返す。
  *
  * **表示できることを確かめてから差し替える。** URL を作った時点では、その画像を
  * ブラウザが描けるかどうかは分からない（対応していない形式、壊れたファイル、
  * 端末の上限を超える大きさ）。確かめずに背景へ入れると、黙って黒いままになる。
+ * 描けなければ「失敗」にして、前の写真とその計算をそのまま残す。
+ *
+ * 次の画面へ進むこと（拡大・縮小の画面を開く・写真の解析を始める）はしない。
+ * 画面の流れなので、編集画面（screens/editorScreen.ts）が決める
  */
-export async function setBackground(file: File): Promise<void> {
+export async function replaceBackgroundPhoto(file: File): Promise<boolean> {
   // 置いてある家具が、いまの写真のどこに写っているか。写真を変えたあとも、新しい写真の同じ点に置く
   // （画角・傾き・撮った高さは写真ごとに違うので、3D の位置のままにすると、画面の外や遠くへ行ってしまう）
   const furniturePoints = furnitureOnPhoto();
@@ -317,22 +321,31 @@ export async function setBackground(file: File): Promise<void> {
 
   // 縮めると EXIF が消えるので、先に元のファイルからレンズの焦点距離を読んでおく
   const lensFocal35 = await readFocal35(file);
+  // 原寸のままだと Safari が描かないことがあるので、表示用に縮めてから渡す。
+  // 縮められないとき（読めない形式など）は元のファイルが返り、描けるかどうかは showBackground で確かめる
+  const shrunk = await shrinkForDisplay(file);
 
-  let shrunk: Blob;
-  try {
-    // 原寸のままだと Safari が描かないことがあるので、表示用に縮めてから渡す
-    shrunk = await shrinkForDisplay(file);
-  } catch {
-    photoState.set({ backgroundStatus: 'failed' });
-    return;
-  }
+  if (!(await showBackground(shrunk))) return false; // 出せなかったら前の写真のまま
 
-  if (!(await showBackground(shrunk))) return; // 出せなかったら前の写真のまま
+  resetCalculationsForNewPhoto(lensFocal35);
+  // 新しい写真のカメラ（画角・傾き）で、控えた点に置き直す（寄った表示を戻すより前。作り替える前と同じ順番）
+  placeOnPhoto(furniturePoints);
+  discardPreviousPhotoData();
 
-  // 前の写真の画角・傾き・寸法の計算は、別の写真では意味がないので捨てる。
-  // ここで捨てる（showBackground では捨てない）のは、起動時の読み戻しでも
-  // showBackground を通るため。同じ写真の読み戻しで捨てると、開くたびに計算し直しになる。
-  // EXIF に焦点距離があれば、画角は計算を待たずにここで決まる
+  // 次に開いたときも残っているように、縮めた1枚を端末に置く。
+  // 置けなくても（容量・プライベートモード）いま見えているものは変わらない
+  saveBackground(shrunk).catch(() => {});
+  return true;
+}
+
+/**
+ * 前の写真の画角・傾き・寸法の計算を捨て、新しい写真の焦点距離から画角を決め直す。
+ *
+ * 別の写真では意味がないので捨てる。showBackground では捨てないのは、起動時の読み戻しでも
+ * showBackground を通るため。同じ写真の読み戻しで捨てると、開くたびに計算し直しになる。
+ * EXIF に焦点距離があれば、画角は計算を待たずにここで決まる
+ */
+function resetCalculationsForNewPhoto(lensFocal35: number | null): void {
   const aspect = photoState.get().backgroundAspect;
   photoState.set({
     lensFocal35,
@@ -341,23 +354,17 @@ export async function setBackground(file: File): Promise<void> {
     ...FRESH_SCALE,
     ...FRESH_MEASURE,
   });
-  placeOnPhoto(furniturePoints);
+}
+
+/** 前の写真のために残していたもの（端末の奥行き・家具の操作の履歴・寄った表示・隠す範囲）を片付ける */
+function discardPreviousPhotoData(): void {
   deleteDepth().catch(() => {});
   // 前の写真での家具の操作は、別の写真では戻せても意味がないので捨てる
   clearHistory(photoScene);
-
-  // 次に開いたときも残っているように、縮めた1枚を端末に置く。
-  // 置けなくても（容量・プライベートモード）いま見えているものは変わらない
-  saveBackground(shrunk).catch(() => {});
-
   // 前の写真で寄ったままだと、新しい写真がいきなり拡大された状態で出る。
   // 隠す場所も前の写真のものなので消す
   photoState.set({ view: { ...DEFAULT_PHOTO_VIEW } });
   clearMask();
-  // 選んだ直後に、表示する範囲を決めてもらう。その間に、裏で写真の解析を始める。
-  // 寸法の画面は開かない（解析した奥行きから撮った高さを出すので、寸法を合わせなくても大きさはほぼ合う）
-  setFramingPhoto(true);
-  startAnalysis();
 }
 
 /**

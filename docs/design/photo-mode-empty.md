@@ -69,9 +69,10 @@ src/
 
 | 関数 | やること |
 |---|---|
-| `replaceBackgroundPhoto`（今の `setBackground` を改名） | 家具の写る点を控える → 読み込み中にする → 焦点距離を読む → 写真を縮める → `showBackground` → `discardPreviousPhotoData` → 家具を同じ点に置き直す → 縮めた写真を端末に残す。成功したかを返す |
+| `replaceBackgroundPhoto`（今の `setBackground` を改名） | 家具の写る点を控える → 読み込み中にする → 焦点距離を読む → 写真を縮める → `showBackground` → `resetCalculationsForNewPhoto` → 家具を同じ点に置き直す → `discardPreviousPhotoData` → 縮めた写真を端末に残す。成功したかを返す |
 | `showBackground`（今のまま） | 描けるか確かめて、表示する。描けなければ「失敗」にして前の写真のまま。開いたときの読み戻し（端末に残した、縮めた後の写真）でも使う |
-| `discardPreviousPhotoData`（新規） | 前の写真の計算（画角・床の傾き・寸法の線・奥行き・撮った高さ）、隠す範囲、家具の操作の履歴、端末に残した奥行き、寄った表示を片付ける |
+| `resetCalculationsForNewPhoto`（新規） | 前の写真の計算（画角・床の傾き・寸法の線・奥行き・撮った高さ）を捨て、新しい写真の焦点距離から画角を決め直す |
+| `discardPreviousPhotoData`（新規） | 端末に残した奥行き、家具の操作の履歴、寄った表示、隠す範囲を片付ける |
 | `furnitureOnPhoto` / `placeOnPhoto`（今のまま） | 家具が写真のどこに写っているかを控える／新しいカメラで同じ点に同じ大きさで写るよう置き直す |
 
 - 拡大・縮小の画面を開くことと、写真の解析を始めることは、ここから外す（画面の流れなので `editorScreen` の役目）
@@ -100,11 +101,18 @@ src/
 | 1 | 家具が写真のどこに写っているかを控える | `replaceBackgroundPhoto`（`furnitureOnPhoto`） |
 | 2〜4 | 読み込み中にする → 焦点距離を読む → 写真を縮める | `replaceBackgroundPhoto`（縮めると撮影情報（EXIF）が消えるので、焦点距離は縮める前に読む） |
 | 5 | 描けるか確かめて差し替える | `showBackground` |
-| 6 | 前の写真の計算を捨て、焦点距離から画角を決め直す | `discardPreviousPhotoData` |
+| 6 | 前の写真の計算を捨て、焦点距離から画角を決め直す | `resetCalculationsForNewPhoto` |
 | 7 | 家具を新しい写真の同じ点へ置き直す | `replaceBackgroundPhoto`（`placeOnPhoto`） |
 | 8・9・11・12 | 端末の奥行き・操作の履歴・寄った表示・隠す範囲を片付ける | `discardPreviousPhotoData` |
 | 10 | 縮めた写真を端末に残す | `replaceBackgroundPhoto` |
 | 13・14 | 拡大・縮小の画面を開き、解析を始める | `editorScreen` の `pickBackgroundPhoto` |
+
+### 片付けを 2 つに分け、作り替える前と同じ順番で呼ぶ
+
+- 家具の置き直しは、**新しい写真のカメラ（画角・傾き）になったあと**で、**寄った表示を戻す前**に行う。作り替える前の `setBackground` がこの順番だった
+- そのため「前の写真の物を片付ける」を、置き直しの前に要る計算のやり直し（`resetCalculationsForNewPhoto`）と、
+  置き直しのあとでよい片付け（`discardPreviousPhotoData`）の 2 つに分けた
+- 縮めた写真を端末に残すのは、作り替える前は片付けの途中だったが、最後に移した（端末に残す処理は待たずに進むので、順番による違いは無い）
 
 ### 写真を縮める処理の、使われない分かれ道は消す
 
