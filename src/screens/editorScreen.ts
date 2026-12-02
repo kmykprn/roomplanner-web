@@ -1,19 +1,24 @@
 /**
- * 編集画面（部屋モード・写真モードで家具を置く画面）。docs/design/photo-mode-empty.md。
+ * 編集画面（部屋モード・写真モードで家具を置く画面）。
+ * docs/design/photo-mode-empty.md、docs/design/photo-mode-menu.md。
  *
  * 画面に使う部品（components/）を作って置き、状態（core/）の変化を受けて部品に命じる。
  * ボタンが押されたら、core の処理を呼ぶ。計算や状態のルールはここに書かない。
  *
- * 今は写真モードの「写真が無いとき」のぶんだけを持つ。ほかの状態に取り組むたびに、
- * main.ts から少しずつ移してくる
+ * 今は写真モードの「写真が無いとき」と「［⋯］のメニュー」のぶんだけを持つ。
+ * ほかの状態に取り組むたびに、main.ts から少しずつ移してくる
  */
 
+import { createBackgroundEditMenu, type BackgroundEditMenu } from '@/components/backgroundEditMenu';
 import { createBackgroundPickGuide, type BackgroundPickGuide } from '@/components/backgroundPickGuide';
 import { isPhotoMode, modeState } from '@/core/mode';
 import {
+  clearBackground,
   photoState,
   replaceBackgroundPhoto,
   setFramingPhoto,
+  setMasking,
+  setScaling,
   startAnalysis,
   type BackgroundStatus,
 } from '@/core/photoState';
@@ -36,6 +41,30 @@ export function guideInstructionFor(isPhoto: boolean, status: BackgroundStatus):
   return 'hidden';
 }
 
+/** ［⋯］を出すかを決めるのに見るもの */
+export interface BackgroundMenuConditions {
+  isPhoto: boolean;
+  backgroundStatus: BackgroundStatus;
+  /** 拡大・縮小の画面に入っている */
+  isFramingPhoto: boolean;
+  /** 寸法の画面に入っている */
+  isScaling: boolean;
+  /** 家具を隠す範囲の画面に入っている */
+  isMasking: boolean;
+  isFullscreen: boolean;
+}
+
+/**
+ * 写真の右上の［⋯］を出すか。
+ *
+ * 写真モードで写真があるときだけ出す（写真が無ければメニューの操作はどれも使えない。写真を選ぶのは画面の真ん中の案内）。
+ * 写真を読み込んでいる間・読み込めなかったとき・調整の画面に入っている間・全画面の間も出さない
+ */
+export function backgroundMenuShownFor(conditions: BackgroundMenuConditions): boolean {
+  const { isPhoto, backgroundStatus, isFramingPhoto, isScaling, isMasking, isFullscreen } = conditions;
+  return isPhoto && backgroundStatus === 'ready' && !isFramingPhoto && !isScaling && !isMasking && !isFullscreen;
+}
+
 export interface EditorScreenOptions {
   /** 3D の絵を描く場所。案内はこの上に重ねる */
   viewport: HTMLElement;
@@ -44,6 +73,8 @@ export interface EditorScreenOptions {
 export interface EditorScreen {
   /** 写真を選ばせて背景にし、うまくいったら拡大・縮小の画面を開いて写真の解析を始める */
   pickBackgroundPhoto(): Promise<void>;
+  /** 全画面になった・やめたことを伝える（全画面のボタンは main.ts にある） */
+  setFullscreen(isFullscreen: boolean): void;
 }
 
 export function createEditorScreen({ viewport }: EditorScreenOptions): EditorScreen {
@@ -64,7 +95,25 @@ export function createEditorScreen({ viewport }: EditorScreenOptions): EditorScr
   viewport.append(guide.element);
   connectGuide(guide);
 
-  return { pickBackgroundPhoto };
+  // ［⋯］は案内のあとに置く（重なりの順番を作り替える前と同じにする）
+  const menu = createBackgroundEditMenu({
+    onChangeBackground: () => void pickBackgroundPhoto(),
+    onFrame: () => setFramingPhoto(true),
+    onScale: () => setScaling(true),
+    onMask: () => setMasking(true),
+    onRemoveBackground: clearBackground,
+  });
+  viewport.append(menu.element);
+  let isFullscreen = false;
+  const showMenuForBackground = connectMenu(menu, () => isFullscreen);
+
+  return {
+    pickBackgroundPhoto,
+    setFullscreen: (full) => {
+      isFullscreen = full;
+      showMenuForBackground();
+    },
+  };
 }
 
 /**
@@ -88,4 +137,33 @@ function connectGuide(guide: BackgroundPickGuide): void {
   showGuideForBackground();
   photoState.subscribe(showGuideForBackground);
   modeState.subscribe(showGuideForBackground);
+}
+
+/**
+ * 背景の状態・モードが変わるたびに、［⋯］に出すか隠すかを命じ直す。命じ直す関数を返す（全画面が変わったときにも呼ぶ）。
+ * 案内と同じく、前回と同じ指示なら何もしない
+ */
+function connectMenu(menu: BackgroundEditMenu, isFullscreen: () => boolean): () => void {
+  let lastShown: boolean | null = null;
+
+  function showMenuForBackground(): void {
+    const { backgroundStatus, isFramingPhoto, isScaling, isMasking } = photoState.get();
+    const shown = backgroundMenuShownFor({
+      isPhoto: isPhotoMode(),
+      backgroundStatus,
+      isFramingPhoto,
+      isScaling,
+      isMasking,
+      isFullscreen: isFullscreen(),
+    });
+    if (shown === lastShown) return;
+    lastShown = shown;
+    if (shown) menu.show();
+    else menu.hide();
+  }
+
+  showMenuForBackground();
+  photoState.subscribe(showMenuForBackground);
+  modeState.subscribe(showMenuForBackground);
+  return showMenuForBackground;
 }
