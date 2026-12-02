@@ -37,8 +37,8 @@ import { createMaskPaint } from '@/interaction/maskPaint';
 import { createBottomSheet } from '@/ui/bottomSheet';
 import { createSceneHeader } from '@/ui/sceneHeader';
 import { createScenePage } from '@/ui/scenePage';
-import { createPhotoEmpty } from '@/ui/photoEmpty';
 import { createPhotoMenu } from '@/ui/photoMenu';
+import { createEditorScreen } from '@/screens/editorScreen';
 import { createFullscreenButton } from '@/ui/fullscreenButton';
 import { appState, roomScene } from '@/core/appState';
 import {
@@ -99,10 +99,10 @@ loadPhoto(sceneLibrary.get().current.photo);
 restoreModelLibrary();
 
 const viewer = createViewer(viewport);
-// 写真が無いときの案内。キャンバスと写真の層の上に重ねるので、viewer のあとに足す
-viewport.append(createPhotoEmpty());
-// 写真の右上の［⋯］。押すと背景の操作のメニューが下から出る
-viewport.append(createPhotoMenu());
+// 編集画面。写真が無いときの案内をキャンバスと写真の層の上に重ねるので、viewer のあとに作る
+const editor = createEditorScreen({ viewport });
+// 写真の右上の［⋯］。押すと背景の操作のメニューが下から出る。「背景の画像を変更」は案内のボタンと同じ処理
+viewport.append(createPhotoMenu({ onChangeBackground: () => void editor.pickBackgroundPhoto() }));
 // 絵の右下の全画面のボタン。全画面にしたら、選んでいる家具は外し（見るための姿なので）、
 // 写真は切り落とさず全体を収めて描く（余白はアプリの地の色。style.css の #app.is-full）
 const fullscreen = createFullscreenButton(app, (full) => {

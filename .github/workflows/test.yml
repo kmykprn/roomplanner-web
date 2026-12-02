@@ -1,4 +1,4 @@
-# PR と main への push で、ビルド（型チェック込み）と画面のテスト（Playwright）を動かす。
+# PR と main への push で、ビルド（型チェック込み）と、単体テスト（Vitest）と画面のテスト（Playwright）を動かす。
 # main はこの「test」が通らないとマージできない（ブランチ保護で必須にしている）
 name: Test
 
@@ -32,6 +32,9 @@ jobs:
 
       # 型チェック（tsc --noEmit）も走る
       - run: npm run build
+
+      # 単体テスト（tests/unit/）。ブラウザを立てないので先に、すぐ終わる
+      - run: npm run test:unit
 
       - run: npx playwright install --with-deps chromium
 
