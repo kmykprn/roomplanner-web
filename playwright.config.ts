@@ -11,6 +11,8 @@ const PORT = 5299;
 
 export default defineConfig({
   testDir: 'tests',
+  // tests/unit/ は Vitest の単体テスト（npm run test:unit、vitest.config.ts）
+  testIgnore: 'unit/**',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
