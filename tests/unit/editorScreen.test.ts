@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 /**
- * 編集画面（screens/editorScreen.ts）のうち「写真が無いとき」のぶん。
+ * 編集画面（screens/editorScreen.ts）のうち、写真モードの「写真が無いとき」と「［⋯］のメニュー」のぶん。
  *
- * 背景の状態（core/photoState）・モード（core/mode）・写真選択（platform/picker）・案内の部品は偽物に差し替え、
+ * 背景の状態（core/photoState）・モード（core/mode）・写真選択（platform/picker）・部品（案内・［⋯］）は偽物に差し替え、
  * 編集画面が「何を見て、何を命じるか」だけを確かめる
  */
 
@@ -16,7 +16,16 @@ interface FakeGuide {
   hide: Mock;
 }
 
+/** 作られた［⋯］の偽物。受け取った処理と、命じられた回数を持つ */
+interface FakeMenu {
+  element: HTMLElement;
+  handlers: Record<'onChangeBackground' | 'onFrame' | 'onScale' | 'onMask' | 'onRemoveBackground', () => void>;
+  show: Mock;
+  hide: Mock;
+}
+
 const createdGuides = vi.hoisted(() => [] as FakeGuide[]);
+const createdMenus = vi.hoisted(() => [] as FakeMenu[]);
 
 vi.mock('@/components/backgroundPickGuide', () => ({
   createBackgroundPickGuide: ({ onPick }: { onPick: () => void }) => {
@@ -26,12 +35,29 @@ vi.mock('@/components/backgroundPickGuide', () => ({
   },
 }));
 
+vi.mock('@/components/backgroundEditMenu', () => ({
+  createBackgroundEditMenu: (handlers: FakeMenu['handlers']) => {
+    const menu: FakeMenu = { element: document.createElement('div'), handlers, show: vi.fn(), hide: vi.fn() };
+    createdMenus.push(menu);
+    return menu;
+  },
+}));
+
 vi.mock('@/core/photoState', async () => {
   const { createStore } = await vi.importActual<typeof import('@/core/store')>('@/core/store');
   return {
-    photoState: createStore<{ backgroundStatus: string; furniture: unknown[] }>({ backgroundStatus: 'idle', furniture: [] }),
+    photoState: createStore<Record<string, unknown>>({
+      backgroundStatus: 'idle',
+      furniture: [],
+      isFramingPhoto: false,
+      isScaling: false,
+      isMasking: false,
+    }),
     replaceBackgroundPhoto: vi.fn(),
     setFramingPhoto: vi.fn(),
+    setScaling: vi.fn(),
+    setMasking: vi.fn(),
+    clearBackground: vi.fn(),
     startAnalysis: vi.fn(),
   };
 });
@@ -44,8 +70,16 @@ vi.mock('@/core/mode', async () => {
 
 vi.mock('@/platform/picker', () => ({ pickImage: vi.fn() }));
 
-import { createEditorScreen, guideInstructionFor } from '@/screens/editorScreen';
-import { photoState, replaceBackgroundPhoto, setFramingPhoto, startAnalysis } from '@/core/photoState';
+import { backgroundMenuShownFor, createEditorScreen, guideInstructionFor } from '@/screens/editorScreen';
+import {
+  clearBackground,
+  photoState,
+  replaceBackgroundPhoto,
+  setFramingPhoto,
+  setMasking,
+  setScaling,
+  startAnalysis,
+} from '@/core/photoState';
 import { modeState } from '@/core/mode';
 import { pickImage } from '@/platform/picker';
 import type { BackgroundStatus } from '@/core/photoState';
@@ -53,12 +87,13 @@ import type { BackgroundStatus } from '@/core/photoState';
 /** 背景の状態（偽物の入れ物は型を緩めてあるので、ここで合わせる） */
 const setStatus = (backgroundStatus: BackgroundStatus) => photoState.set({ backgroundStatus } as never);
 
-/** 編集画面を作り、そのとき作られた案内の偽物を返す */
+/** 編集画面を作り、そのとき作られた案内と［⋯］の偽物を返す */
 function openScreen() {
   const viewport = document.createElement('div');
   const screen = createEditorScreen({ viewport });
   const guide = createdGuides[createdGuides.length - 1];
-  return { screen, guide, viewport };
+  const menu = createdMenus[createdMenus.length - 1];
+  return { screen, guide, menu, viewport };
 }
 
 /** 案内に命じた回数の合計 */
@@ -66,7 +101,7 @@ const instructionCount = (guide: FakeGuide) =>
   guide.showIdle.mock.calls.length + guide.showFailed.mock.calls.length + guide.hide.mock.calls.length;
 
 beforeEach(() => {
-  photoState.set({ backgroundStatus: 'idle', furniture: [] } as never);
+  photoState.set({ backgroundStatus: 'idle', furniture: [], isFramingPhoto: false, isScaling: false, isMasking: false } as never);
   modeState.set({ mode: 'photo' });
 });
 
@@ -170,5 +205,130 @@ describe('写真を選んで背景にする（pickBackgroundPhoto）', () => {
     await screen.pickBackgroundPhoto();
     expect(setFramingPhoto).not.toHaveBeenCalled();
     expect(startAnalysis).not.toHaveBeenCalled();
+  });
+});
+
+describe('［⋯］を出すかの判断', () => {
+  /** ［⋯］を出す条件がすべてそろった状態 */
+  const shown = { isPhoto: true, backgroundStatus: 'ready', isFramingPhoto: false, isScaling: false, isMasking: false, isFullscreen: false } as const;
+
+  it('写真モードで、写真があり、調整の画面に入っておらず、全画面でないとき、出す', () => {
+    expect(backgroundMenuShownFor(shown)).toBe(true);
+  });
+
+  it('部屋モードなら隠す', () => {
+    expect(backgroundMenuShownFor({ ...shown, isPhoto: false })).toBe(false);
+  });
+
+  it.each(['idle', 'loading', 'restoring', 'failed'] as const)('背景が「%s」なら隠す', (backgroundStatus) => {
+    expect(backgroundMenuShownFor({ ...shown, backgroundStatus })).toBe(false);
+  });
+
+  it('拡大・縮小の画面に入っていれば隠す', () => {
+    expect(backgroundMenuShownFor({ ...shown, isFramingPhoto: true })).toBe(false);
+  });
+
+  it('寸法の画面に入っていれば隠す', () => {
+    expect(backgroundMenuShownFor({ ...shown, isScaling: true })).toBe(false);
+  });
+
+  it('家具を隠す範囲の画面に入っていれば隠す', () => {
+    expect(backgroundMenuShownFor({ ...shown, isMasking: true })).toBe(false);
+  });
+
+  it('全画面なら隠す', () => {
+    expect(backgroundMenuShownFor({ ...shown, isFullscreen: true })).toBe(false);
+  });
+});
+
+describe('編集画面の［⋯］の出し分け', () => {
+  /** ［⋯］に命じた回数の合計 */
+  const menuInstructionCount = (menu: FakeMenu) => menu.show.mock.calls.length + menu.hide.mock.calls.length;
+
+  it('作った直後に、今の状態に合った指示を 1 回出す', () => {
+    const { menu } = openScreen();
+    expect(menu.hide).toHaveBeenCalledTimes(1);
+    expect(menuInstructionCount(menu)).toBe(1);
+  });
+
+  it('［⋯］を、背景を選ぶ案内のあとに、3D の絵の上に置く', () => {
+    const { guide, menu, viewport } = openScreen();
+    expect([...viewport.children]).toEqual([guide.element, menu.element]);
+  });
+
+  it('背景の状態が変わると、指示が変わる', () => {
+    const { menu } = openScreen();
+    setStatus('ready');
+    expect(menu.show).toHaveBeenCalledTimes(1);
+    setStatus('failed');
+    expect(menu.hide).toHaveBeenCalledTimes(2);
+  });
+
+  it('調整の画面に入ると隠し、出るとまた出す', () => {
+    setStatus('ready');
+    const { menu } = openScreen();
+    photoState.set({ isScaling: true } as never);
+    expect(menu.hide).toHaveBeenCalledTimes(1);
+    photoState.set({ isScaling: false } as never);
+    expect(menu.show).toHaveBeenCalledTimes(2);
+  });
+
+  it('部屋モードに切り替えると隠し、写真モードに戻すとまた出す', () => {
+    setStatus('ready');
+    const { menu } = openScreen();
+    modeState.set({ mode: 'room' });
+    expect(menu.hide).toHaveBeenCalledTimes(1);
+    modeState.set({ mode: 'photo' });
+    expect(menu.show).toHaveBeenCalledTimes(2);
+  });
+
+  it('全画面になると隠し、全画面をやめるとまた出す', () => {
+    setStatus('ready');
+    const { screen, menu } = openScreen();
+    screen.setFullscreen(true);
+    expect(menu.hide).toHaveBeenCalledTimes(1);
+    screen.setFullscreen(false);
+    expect(menu.show).toHaveBeenCalledTimes(2);
+  });
+
+  it('背景と関係ない値が変わっても、［⋯］への指示は増えない', () => {
+    setStatus('ready');
+    const { menu } = openScreen();
+    photoState.set({ furniture: [{ id: 'chair' }] } as never);
+    photoState.set({ furniture: [] } as never);
+    expect(menuInstructionCount(menu)).toBe(1);
+  });
+});
+
+describe('［⋯］の項目を押したとき', () => {
+  it('「背景の画像を変更」で、写真選択を開く（案内のボタンと同じ流れ）', async () => {
+    (pickImage as Mock).mockResolvedValue(null);
+    const { menu } = openScreen();
+    menu.handlers.onChangeBackground();
+    await vi.waitFor(() => expect(pickImage).toHaveBeenCalledTimes(1));
+  });
+
+  it('「拡大・縮小」で、拡大・縮小の画面に入る', () => {
+    const { menu } = openScreen();
+    menu.handlers.onFrame();
+    expect(setFramingPhoto).toHaveBeenCalledWith(true);
+  });
+
+  it('「寸法」で、寸法の画面に入る', () => {
+    const { menu } = openScreen();
+    menu.handlers.onScale();
+    expect(setScaling).toHaveBeenCalledWith(true);
+  });
+
+  it('「家具を隠す範囲」で、家具を隠す範囲の画面に入る', () => {
+    const { menu } = openScreen();
+    menu.handlers.onMask();
+    expect(setMasking).toHaveBeenCalledWith(true);
+  });
+
+  it('「背景の画像を外す」で、背景の写真を外す', () => {
+    const { menu } = openScreen();
+    menu.handlers.onRemoveBackground();
+    expect(clearBackground).toHaveBeenCalledTimes(1);
   });
 });
