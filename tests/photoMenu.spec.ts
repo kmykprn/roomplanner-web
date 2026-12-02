@@ -36,6 +36,21 @@ test('写真が無いときは［⋯］を出さず、写真があるときだ�
   // 右上の角の近く
   expect(viewport!.x + viewport!.width - (button!.x + button!.width)).toBeLessThan(20);
   expect(button!.y - viewport!.y).toBeLessThan(20);
+  // 押せるのは丸の部分だけ。丸のすぐ左に置いた指は、下の 3D の絵に届く
+  const hit = await page.evaluate(([x, y, w, h]) => {
+    const at = (px: number, py: number) => document.elementFromPoint(px, py);
+    return {
+      center: at(x + w / 2, y + h / 2)?.closest('.photo-menu__button') !== null,
+      left: at(x - 4, y + h / 2)?.tagName,
+    };
+  }, [button!.x, button!.y, button!.width, button!.height]);
+  expect(hit.center).toBe(true);
+  expect(hit.left).toBe('CANVAS');
+  // 全画面にすると［⋯］は消え、やめるとまた出る
+  await page.locator('.view-full').click();
+  await expect(more(page)).toBeHidden();
+  await page.locator('.view-full').click();
+  await expect(more(page)).toBeVisible();
   // 部屋モードでは出さない
   await page.evaluate(async () => (await import('/src/core/mode.ts')).setMode('room'));
   await expect(more(page)).toBeHidden();
