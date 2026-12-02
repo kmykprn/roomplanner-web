@@ -19,9 +19,8 @@ async function pickPhoto(page: Page): Promise<void> {
     context.fillStyle = '#c9a77c';
     context.fillRect(0, 0, 1200, 900);
     const blob: Blob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b!), 'image/jpeg'));
-    const { setBackground, setFramingPhoto } = await import('/src/core/photoState.ts');
-    await setBackground(new File([blob], 'room.jpg', { type: 'image/jpeg' }));
-    setFramingPhoto(false);
+    const { replaceBackgroundPhoto } = await import('/src/core/photoState.ts');
+    await replaceBackgroundPhoto(new File([blob], 'room.jpg', { type: 'image/jpeg' }));
   });
   await expect(page.locator('.photo-menu__button')).toBeVisible();
   // 端末に残し終えるのを待つ（残す途中で消すと、あとから残って消えない）

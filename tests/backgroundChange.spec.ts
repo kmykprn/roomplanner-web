@@ -81,13 +81,12 @@ test('背景の画像を変えても、家具は画面の同じ所に残る', as
   const before = await sofaOnScreen(page);
   expectInside(before);
   await page.evaluate(async () => {
-    const { setBackground, setFramingPhoto } = await import('/src/core/photoState.ts');
+    const { replaceBackgroundPhoto } = await import('/src/core/photoState.ts');
     const canvas = document.createElement('canvas');
     canvas.width = 4;
     canvas.height = 3;
     const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!), 'image/png'));
-    await setBackground(new File([blob], 'room-b.png', { type: 'image/png' }));
-    setFramingPhoto(false);
+    await replaceBackgroundPhoto(new File([blob], 'room-b.png', { type: 'image/png' }));
   });
   // 写真を変えた直後（カメラは既定の値。解析はまだ）
   const after = await sofaOnScreen(page);

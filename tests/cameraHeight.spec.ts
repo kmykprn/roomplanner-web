@@ -47,17 +47,19 @@ test('写真を選んで拡大・縮小を保存しても、寸法の画面は�
   await page.goto('/');
   await page.locator('.sheet').first().waitFor();
   await enterEditor(page);
-  await page.evaluate(async () => {
-    const { setBackground } = await import('/src/core/photoState.ts');
+  const png = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 64;
     canvas.height = 48;
     const context = canvas.getContext('2d')!;
     context.fillStyle = '#c8b090';
     context.fillRect(0, 0, 64, 48);
-    const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!), 'image/png'));
-    await setBackground(new File([blob], 'room.png', { type: 'image/png' }));
+    return canvas.toDataURL('image/png').split(',')[1];
   });
+  // 画面の真ん中の［背景の画像を選ぶ］から写真を選ぶ（拡大・縮小の画面を開くのは編集画面。screens/editorScreen.ts）
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('.viewport__empty').getByRole('button', { name: '背景の画像を選ぶ' }).click();
+  await (await chooser).setFiles([{ name: 'room.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }]);
   const state = () =>
     page.evaluate(async () => {
       const { photoState } = await import('/src/core/photoState.ts');

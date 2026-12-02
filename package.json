@@ -9,7 +9,8 @@
     "build:app": "tsc --noEmit && CAPACITOR=1 vite build && cap sync ios",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.5.1",
@@ -23,8 +24,10 @@
     "@capacitor/cli": "^8.5.2",
     "@playwright/test": "^1.63.0",
     "@types/three": "^0.180.0",
+    "jsdom": "^31.0.1",
     "typescript": "^5.7.3",
     "vite": "^6.0.11",
-    "vite-plugin-pwa": "^1.3.0"
+    "vite-plugin-pwa": "^1.3.0",
+    "vitest": "^5.1.2"
   }
 }

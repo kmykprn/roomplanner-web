@@ -1,7 +1,7 @@
 /**
  * 写真モードで、写真の右上に重ねる［⋯］。押すと背景の操作のメニューが下から出る。
  *
- *   背景の画像を変更                  … 画像を選び直す
+ *   背景の画像を変更                  … 画像を選び直す（編集画面から受け取った処理を呼ぶ。screens/editorScreen.ts）
  *   拡大・縮小                        … ui/framePanel.ts（下のパネルに出す。ui/photoPanel.ts）
  *   寸法                              … ui/scalePanel.ts
  *   家具を隠す範囲                    … ui/maskPanel.ts
@@ -11,7 +11,7 @@
  * どれも写真を選んだ直後か、うまく合わないときにだけ使う操作なので、いつもタブを 1 つ取るほどではない。
  * 写真の上に置けば、写真の操作だと見て分かる。
  *
- * 写真があるときだけ出す（写真が無ければメニューの操作はどれも使えない。写真を選ぶのは画面の真ん中の案内、ui/photoEmpty.ts）。
+ * 写真があるときだけ出す（写真が無ければメニューの操作はどれも使えない。写真を選ぶのは画面の真ん中の案内、components/backgroundPickGuide.ts）。
  * 写真を読み込んでいる間と、拡大・縮小などの画面に入っている間も出さない。
  * 押せるのは丸の部分だけ。まわりの指の操作（家具のドラッグ）は下のキャンバスに通す
  */
@@ -20,12 +20,10 @@ import { isPhotoMode, modeState } from '@/core/mode';
 import {
   clearBackground,
   photoState,
-  setBackground,
   setFramingPhoto,
   setMasking,
   setScaling,
 } from '@/core/photoState';
-import { pickImage } from '@/platform/picker';
 import { createIcon, type IconName } from '@/ui/icons';
 
 export interface MenuItem {
@@ -36,7 +34,12 @@ export interface MenuItem {
   danger?: boolean;
 }
 
-export function createPhotoMenu(): HTMLElement {
+export interface PhotoMenuOptions {
+  /** 「背景の画像を変更」を選んだときに呼ぶ（写真を選ばせて背景にする。案内のボタンと同じ処理） */
+  onChangeBackground: () => void;
+}
+
+export function createPhotoMenu({ onChangeBackground }: PhotoMenuOptions): HTMLElement {
   const element = document.createElement('div');
   element.className = 'photo-menu';
 
@@ -47,14 +50,7 @@ export function createPhotoMenu(): HTMLElement {
   button.append(createIcon('more'));
 
   const menu = createMenu([
-    {
-      icon: 'image',
-      label: '背景の画像を変更',
-      run: async () => {
-        const file = await pickImage();
-        if (file) await setBackground(file);
-      },
-    },
+    { icon: 'image', label: '背景の画像を変更', run: onChangeBackground },
     { icon: 'frame', label: '拡大・縮小', run: () => setFramingPhoto(true) },
     { icon: 'ruler', label: '寸法', run: () => setScaling(true) },
     { icon: 'layers', label: '家具を隠す範囲', run: () => setMasking(true) },
