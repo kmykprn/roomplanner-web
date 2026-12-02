@@ -19,7 +19,7 @@ export default defineConfig({
   test: {
     include: ['tests/unit/**/*.test.ts'],
     environment: 'jsdom',
-    // テストごとに偽物の呼ばれた回数などを戻す
-    restoreMocks: true,
+    // テストごとに、偽物の関数が呼ばれた記録を消す（偽物の中身はそのまま）
+    clearMocks: true,
   },
 });
