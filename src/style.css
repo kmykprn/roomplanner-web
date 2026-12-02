@@ -2581,7 +2581,7 @@ body {
   height: 13px;
 }
 
-/* 写真の右上の［⋯］（ui/photoMenu.ts）。どんな写真の上でも見えるよう、白い丸に薄い影。
+/* 写真の右上の［⋯］（components/backgroundEditMenu.ts）。どんな写真の上でも見えるよう、白い丸に薄い影。
    押せるのは丸だけで、まわりの指の操作（家具のドラッグ）は下のキャンバスに通す */
 /* 絵の右下の全画面のボタン。白い丸に黄緑の斜めの矢印（ui/fullscreenButton.ts） */
 .view-full {
@@ -2605,10 +2605,10 @@ body {
   width: 22px;
   height: 22px;
 }
-/* 全画面: ヘッダーと下のシートと帯と写真の［⋯］を隠し、絵だけにする。ボタンは safe-area の分だけ上げる */
+/* 全画面: ヘッダーと下のシートと帯を隠し、絵だけにする。ボタンは safe-area の分だけ上げる
+   （写真の右上の［⋯］は、編集画面が全画面かどうかを見て隠す。screens/editorScreen.ts） */
 #app.is-full .header,
-#app.is-full .sheet,
-#app.is-full .photo-menu {
+#app.is-full .sheet {
   display: none;
 }
 /* 全画面では写真を切り落とさず全体を収めるので、余った所は黒ではなくアプリの地の色 */

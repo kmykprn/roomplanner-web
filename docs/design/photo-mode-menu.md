@@ -105,6 +105,9 @@ src/
 - 画面の要素の名前（`photo-menu`、`photo-menu__button`、`bg-menu`、`bg-menu__item` など）は、Playwright のテスト 7 ファイルで使われているので、変えずに残す
 - `tests/unit/photoMenu.test.ts`（「背景の画像を変更」が受け取った処理を呼ぶ）は、新しい部品（backgroundEditMenu）のテストに書き直す
 - 今の動きを確かめるテスト（`tests/photoMenu.spec.ts` など）が、要件のどこまでを確かめているかを先に見て、足りなければ作り替えの前に足す（全画面で［⋯］が隠れることを含む）
+- Playwright に残すのは、画面の配置や見た目の設定（style.css）が関わるものと、main.ts のつなぎ・複数の部品をまたぐ流れだけ。それ以外は Vitest へ移す
+  - `photoMenu.spec.ts` の「写真が無いときは［⋯］を出さず…」は、出す・出さないの判断を単体テストへ移し、位置・丸以外の指が 3D に届くこと・全画面で消えることだけを確かめる形に絞った
+  - 「メニューの外を押すと閉じ、『背景の画像を外す』で［⋯］も消える」は、単体テスト（menuSheet・editorScreen）に置き換えて消した
 
 ## 今回はやらないこと
 

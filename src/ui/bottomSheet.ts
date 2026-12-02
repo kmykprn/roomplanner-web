@@ -119,7 +119,7 @@ const TILE_MIN = 52;
 
 const ROOM_TABS: TabId[] = ['interior', 'manage'];
 /**
- * 写真は操作だけ（タブが 1 つなので、タブの帯ごと出さない）。背景の操作は写真の右上の［⋯］（ui/photoMenu.ts）。
+ * 写真は操作だけ（タブが 1 つなので、タブの帯ごと出さない）。背景の操作は写真の右上の［⋯］（components/backgroundEditMenu.ts）。
  * 拡大・縮小などの画面に入っている間だけ、操作の代わりにその画面を出す（ui/photoPanel.ts）
  */
 const PHOTO_TABS: TabId[] = ['manage'];

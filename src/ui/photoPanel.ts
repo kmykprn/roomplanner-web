@@ -1,5 +1,5 @@
 /**
- * 写真モードの背景の調整の画面。写真の右上の［⋯］（ui/photoMenu.ts）で選んだときだけ、下のパネルに出す。
+ * 写真モードの背景の調整の画面。写真の右上の［⋯］（components/backgroundEditMenu.ts）で選んだときだけ、下のパネルに出す。
  *
  *   拡大・縮小         … ui/framePanel.ts
  *   寸法               … ui/scalePanel.ts

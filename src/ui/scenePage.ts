@@ -24,7 +24,7 @@ import {
 import { createNavFooter } from '@/ui/footerBar';
 import { createIcon } from '@/ui/icons';
 import { askName } from '@/ui/nameDialog';
-import { createMenu } from '@/ui/photoMenu';
+import { createMenuSheet } from '@/components/menuSheet';
 
 export interface ScenePage {
   element: HTMLElement;
@@ -108,7 +108,7 @@ export function createScenePage(handlers: ScenePageHandlers): ScenePage {
     more.className = 'scene-tile__more';
     more.setAttribute('aria-label', `${entry.name} のメニュー`);
     more.append(createIcon('more'));
-    const menu = createMenu(
+    const menu = createMenuSheet(
       [
         {
           icon: 'pencil',
