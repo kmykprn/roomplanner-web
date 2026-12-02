@@ -1,5 +1,12 @@
-# PR と main への push で、ビルド（型チェック込み）と、単体テスト（Vitest）と画面のテスト（Playwright）を動かす。
-# main はこの「test」が通らないとマージできない（ブランチ保護で必須にしている）
+# テスト。
+#
+#   test … PR と main への push で動く。ビルド（型チェック込み）と単体テスト（Vitest）。
+#          main はこの「test」が通らないとマージできない（ブランチ保護で必須にしている）
+#   e2e  … main への push（マージしたあと）だけで動く。画面のテスト（Playwright）
+#
+# 画面のテストは 1 件ごとにアプリを起動するので、全部で 7 分ほどかかる。
+# PR のたびに待たないよう、マージの前は数十秒で終わる test だけにした。
+# 画面のテストは、手元で npm test を動かして確かめてから PR を出す
 name: Test
 
 on:
@@ -33,8 +40,22 @@ jobs:
       # 型チェック（tsc --noEmit）も走る
       - run: npm run build
 
-      # 単体テスト（tests/unit/）。ブラウザを立てないので先に、すぐ終わる
+      # 単体テスト（tests/unit/）
       - run: npm run test:unit
+
+  e2e:
+    name: e2e
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
 
       - run: npx playwright install --with-deps chromium
 

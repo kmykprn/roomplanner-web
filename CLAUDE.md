@@ -40,7 +40,8 @@ React の宣言的レンダリングを 3D シーングラフに被せること�
 - **バグを直したら、同じ不具合が戻らないよう `tests/` に Playwright のテストを足すこと**
   - `npm test` で動く（開発用サーバーを立ててアプリを開く。`import('/src/...')` でアプリの状態に触れる）
   - 足したテストは、直す前のコードで落ちることも確かめる
-  - GitHub では PR と main への push で `.github/workflows/test.yml` が動く。main はこの `test` が通らないとマージできない
+  - GitHub の `.github/workflows/test.yml` は、PR ではビルドと単体テスト（Vitest、`npm run test:unit`）だけを動かす（`test`）。main はこの `test` が通らないとマージできない
+  - 画面のテスト（Playwright）は、GitHub では main への push（マージしたあと）でだけ動く（`e2e`。全部で 7 分ほどかかるため）。PR を出す前に、手元で `npm test` を動かして確かめること
 
 # レビュールール
 
