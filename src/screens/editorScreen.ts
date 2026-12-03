@@ -1,30 +1,40 @@
 /**
  * 編集画面（部屋モード・写真モードで家具を置く画面）。
- * docs/design/photo-mode-empty.md、photo-mode-menu.md、photo-mode-frame.md。
+ * docs/design/photo-mode-empty.md、photo-mode-menu.md、photo-mode-frame.md、photo-mode-scale.md。
  *
  * 画面に使う部品（components/）を作って置き、状態（core/）の変化を受けて部品に命じる。
  * ボタンが押されたら、core の処理を呼ぶ。計算や状態のルールはここに書かない。
  *
- * 今は写真モードの「写真が無いとき」「［⋯］のメニュー」「拡大・縮小」のぶんだけを持つ。
+ * 今は写真モードの「写真が無いとき」「［⋯］のメニュー」「拡大・縮小」「寸法」のぶんだけを持つ。
  * ほかの状態に取り組むたびに、main.ts から少しずつ移してくる
  */
 
 import { createBackgroundEditMenu, type BackgroundEditMenu } from '@/components/photo/backgroundEditMenu';
 import { createBackgroundPickGuide, type BackgroundPickGuide } from '@/components/photo/backgroundPickGuide';
 import { createPhotoFramePanel, type PhotoFramePanel } from '@/components/photo/photoFramePanel';
+import { createPhotoScalePanel, type PhotoScalePanel, type ScaleRows } from '@/components/photo/photoScalePanel';
 import { isPhotoMode, modeState } from '@/core/mode';
 import {
+  addScaleLine,
   clearBackground,
+  hasUnsavedScale,
+  measureRoom,
   photoState,
+  removeScaleLine,
   replaceBackgroundPhoto,
+  selectScaleLine,
   setFramingPhoto,
   setMasking,
   setPhotoView,
+  setScaleLines,
   setScaling,
   startAnalysis,
+  updateScaleLine,
   type BackgroundStatus,
+  type MeasureState,
 } from '@/core/photoState';
 import { DEFAULT_PHOTO_VIEW, scaleToSlider, sliderToScale, type PhotoView } from '@/core/photoView';
+import { lengthFromInput, MAX_SCALE_LINES, type ScaleLine } from '@/core/scaleLine';
 import { pickImage } from '@/platform/picker';
 
 /** 背景を選ぶ案内に何を命じるか */
@@ -68,6 +78,29 @@ export function backgroundMenuShownFor(conditions: BackgroundMenuConditions): bo
   return isPhoto && backgroundStatus === 'ready' && !isFramingPhoto && !isScaling && !isMasking && !isFullscreen;
 }
 
+/**
+ * 寸法の画面の線の行に出すもの。長さは cm に直して丸める。
+ * 線が上限（5 本）に達したら追加を出さず、最後の 1 本は消させない（線が無いと合わせられない）
+ */
+export function scaleRowsFor(scaleLines: ScaleLine[], selectedScaleLine: number): ScaleRows {
+  return {
+    lengths: scaleLines.map((line) => (line.length === null ? null : Math.round(line.length * 100))),
+    selected: selectedScaleLine,
+    canAdd: scaleLines.length < MAX_SCALE_LINES,
+    canRemove: scaleLines.length > 1,
+  };
+}
+
+/**
+ * 寸法の画面の「戻る」と「保存」の状態。
+ * 計算の間はどちらも押せなくする（途中で閉じると、どちらの線の結果か分からなくなる）。
+ * 計算中でなく、まだ家具に反映していない線があれば「保存」を光らせる
+ */
+export function scaleSaveStateFor(measure: MeasureState, hasUnsaved: boolean): { locked: boolean; pending: boolean } {
+  const running = measure.status === 'running';
+  return { locked: running, pending: !running && hasUnsaved };
+}
+
 export interface EditorScreenOptions {
   /** 3D の絵を描く場所。案内はこの上に重ねる */
   viewport: HTMLElement;
@@ -80,6 +113,8 @@ export interface EditorScreen {
   setFullscreen(isFullscreen: boolean): void;
   /** 拡大・縮小の画面。下のパネル（main.ts の中の bottomSheet）が作っているので、そちらへ渡して置いてもらう */
   framePanel: HTMLElement;
+  /** 寸法の画面。拡大・縮小の画面と同じく、下のパネルへ渡して置いてもらう */
+  scalePanel: HTMLElement;
 }
 
 export function createEditorScreen({ viewport }: EditorScreenOptions): EditorScreen {
@@ -113,10 +148,12 @@ export function createEditorScreen({ viewport }: EditorScreenOptions): EditorScr
   const showMenuForBackground = connectMenu(menu, () => isFullscreen);
 
   const framePanel = createFramingScreen();
+  const scalePanel = createScalingScreen();
 
   return {
     pickBackgroundPhoto,
     framePanel: framePanel.element,
+    scalePanel: scalePanel.element,
     setFullscreen: (full) => {
       isFullscreen = full;
       showMenuForBackground();
@@ -214,5 +251,82 @@ function createFramingScreen(): PhotoFramePanel {
 
   showFramingForBackground();
   photoState.subscribe(showFramingForBackground);
+  return panel;
+}
+
+/**
+ * 寸法の画面を作り、状態につなぐ。
+ *
+ * 入った瞬間の線を控えておき、「‹ 戻る」でそこへ戻す（計算は保存でしか走らないので、取り消すのは線だけ）。
+ * 「保存」は、まだ反映していない線があれば計算してから出る。計算できなければ出ない（理由は進み具合の 1 行に出る）。
+ * 出ている間は、線・計算の状態が変わるたびに、行・進み具合・保存のボタンを今に合わせる。前回と同じなら命じない
+ */
+function createScalingScreen(): PhotoScalePanel {
+  /** 入ったときの線。出ている間だけ持つ */
+  let entered: ScaleLine[] | null = null;
+
+  const panel = createPhotoScalePanel({
+    onBack: () => {
+      if (entered) setScaleLines(entered);
+      setScaling(false);
+    },
+    onDone: async () => {
+      if (hasUnsavedScale() && !(await measureRoom())) return;
+      setScaling(false);
+    },
+    onAddLine: addScaleLine,
+    onRemoveLine: removeScaleLine,
+    onSelectLine: selectScaleLine,
+    // 使えない値（空・範囲の外）なら長さを外す（その線は計算に使わない）
+    onLengthInput: (index, text) => updateScaleLine(index, { length: lengthFromInput(text) }),
+  });
+
+  /** 前回命じた内容。背景と関係ない値の変化でも知らせが来るので、同じなら命じ直さない */
+  let lastShown: boolean | null = null;
+  let lastRows = '';
+  let lastMeasure: MeasureState | null = null;
+  let lastSaveState = '';
+
+  function showScalingForBackground(): void {
+    const { isScaling, scaleLines, selectedScaleLine, measure } = photoState.get();
+    if (isScaling !== lastShown) {
+      lastShown = isScaling;
+      entered = isScaling ? scaleLines.map((line) => ({ ...line })) : null;
+      if (isScaling) {
+        panel.show();
+      } else {
+        panel.hide();
+        // 次に入ったときに、行・進み具合・保存のボタンを必ず命じ直す
+        lastRows = '';
+        lastMeasure = null;
+        lastSaveState = '';
+      }
+    }
+    if (!isScaling) return;
+
+    const rows = scaleRowsFor(scaleLines, selectedScaleLine);
+    const rowsKey = JSON.stringify(rows);
+    if (rowsKey !== lastRows) {
+      lastRows = rowsKey;
+      panel.setLines(rows);
+    }
+
+    if (measure !== lastMeasure) {
+      lastMeasure = measure;
+      if (measure.status === 'running') panel.showAnalyzing(measure.startedAt);
+      else if (measure.status === 'failed') panel.showFailed(measure.reason);
+      else panel.hideStatus();
+    }
+
+    const saveState = scaleSaveStateFor(measure, hasUnsavedScale());
+    const saveKey = JSON.stringify(saveState);
+    if (saveKey !== lastSaveState) {
+      lastSaveState = saveKey;
+      panel.setSaveState(saveState);
+    }
+  }
+
+  showScalingForBackground();
+  photoState.subscribe(showScalingForBackground);
   return panel;
 }

@@ -129,6 +129,7 @@ describe('線の行', () => {
 
   it('打ち込んでいる欄の値は書き換えない', () => {
     const { panel, input } = setup();
+    panel.show(); // 隠れている欄には指が届かない（focus できない）
     panel.setLines(rowsOf({ lengths: [null] }));
     input(0).focus();
     input(0).value = '12';
