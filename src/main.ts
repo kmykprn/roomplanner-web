@@ -29,11 +29,13 @@ import { createFurnitureDrag } from '@/interaction/furnitureDrag';
 import { applyPhotoCamera, floorPointOnScreen, screenHeightShare } from '@/interaction/photoCamera';
 import { createPhotoZoom } from '@/interaction/photoZoom';
 import { createPointerLog, wantsPointerLog } from '@/debug/pointerLog';
-import { createScaleLineDrag } from '@/interaction/scaleLineDrag';
+import { createScaleLineDrag, type ScaleLineDragState } from '@/interaction/scaleLineDrag';
 import { createPhotoPan } from '@/interaction/photoPan';
 import { createLiftHandle } from '@/interaction/liftHandle';
 import { drawScaleLines } from '@/components/photo/scaleLineOverlay';
-import { photoPointAt, type PhotoPoint } from '@/core/photoView';
+import { createScaleLoupe, LOUPE_DIAMETER, LOUPE_GAP, LOUPE_ZOOM } from '@/components/photo/scaleLoupe';
+import { loupePosition, loupeSource } from '@/core/loupeGeometry';
+import { photoPointAt, screenPointOf, type PhotoPoint } from '@/core/photoView';
 import { createMaskPaint } from '@/interaction/maskPaint';
 import { createBottomSheet } from '@/ui/bottomSheet';
 import { createSceneHeader } from '@/ui/sceneHeader';
@@ -169,8 +171,65 @@ createLiftHandle({
   onFrame: (callback) => viewer.onFrame(callback),
 });
 
+// 線の端を動かす間の拡大鏡。指で端を隠してしまっても、物の角に合わせられるように
+const scaleLoupe = createScaleLoupe();
+const viewportElement = viewer.canvas.parentElement as HTMLElement;
+viewportElement.append(scaleLoupe.element);
+
+/** 拡大鏡に写す写真の画像。背景の写真が変わったら読み直す */
+let loupeImage: { url: string; image: HTMLImageElement } | null = null;
+function loadedBackgroundImage(): HTMLImageElement | null {
+  const url = photoState.get().backgroundUrl;
+  if (!url) return null;
+  if (loupeImage?.url !== url) {
+    const image = new Image();
+    image.src = url;
+    loupeImage = { url, image };
+  }
+  const { image } = loupeImage;
+  return image.complete && image.naturalWidth > 0 ? image : null;
+}
+
+/**
+ * 線の端を動かしている間、指の上に拡大鏡を出す。離したら隠す。
+ * どこを写すか・どこに置くかは core/loupeGeometry.ts で決める
+ */
+function showScaleLoupe(drag: ScaleLineDragState | null): void {
+  const image = drag ? loadedBackgroundImage() : null;
+  if (!drag || !image) {
+    scaleLoupe.hide();
+    return;
+  }
+  const canvasRect = viewer.canvas.getBoundingClientRect();
+  const containerRect = viewportElement.getBoundingClientRect();
+  const view = photoState.get().view;
+  const imageSize = { width: image.naturalWidth, height: image.naturalHeight };
+  const source = loupeSource({
+    end: drag.end,
+    view,
+    canvas: { width: canvasRect.width, height: canvasRect.height },
+    image: imageSize,
+    diameter: LOUPE_DIAMETER,
+    zoom: LOUPE_ZOOM,
+  });
+  // 指の位置は、キャンバスの中から拡大鏡を置く箱（viewport）の中に直す
+  const finger = {
+    x: drag.finger.x + canvasRect.left - containerRect.left,
+    y: drag.finger.y + canvasRect.top - containerRect.top,
+  };
+  const { left, top } = loupePosition(finger, containerRect, LOUPE_DIAMETER, LOUPE_GAP);
+  // 線の向きは画面の上で測る（写真の縦横の比が画面と違っても、見えている向きと合うように）
+  const [endOnScreen, otherOnScreen] = [drag.end, drag.other].map((point) => {
+    const { u, v } = screenPointOf(view, point);
+    return { x: u * canvasRect.width, y: v * canvasRect.height };
+  });
+  const length = Math.hypot(otherOnScreen.x - endOnScreen.x, otherOnScreen.y - endOnScreen.y) || 1;
+  const direction = { x: (otherOnScreen.x - endOnScreen.x) / length, y: (otherOnScreen.y - endOnScreen.y) / length };
+  scaleLoupe.show({ left, top, image, imageSize, source, direction });
+}
+
 // 大きさを合わせる。合わせている姿のときだけ効く。線の両端を動かす
-createScaleLineDrag(viewer.canvas, () => isPhotoMode() && photoState.get().isScaling);
+createScaleLineDrag(viewer.canvas, () => isPhotoMode() && photoState.get().isScaling, { onDrag: showScaleLoupe });
 // 表示する範囲を調整している間は、1 本指で写真をずらす
 createPhotoPan(viewer.canvas, () => isPhotoMode() && photoState.get().isFramingPhoto);
 
@@ -249,6 +308,8 @@ function applyMode(): void {
 
 function applyBackground(): void {
   const { backgroundUrl, maskUrl, isMasking } = photoState.get();
+  // 拡大鏡の写真は、端を掴む前に読み込んでおく（掴んだ瞬間に出せるように）
+  loadedBackgroundImage();
   const image = backgroundUrl ? `url("${backgroundUrl}")` : '';
   viewer.photoLayer.style.backgroundImage = image;
 

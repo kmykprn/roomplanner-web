@@ -12,11 +12,11 @@
 import type { ScaleLine } from '@/core/scaleLine';
 import { screenPointOf, type PhotoView } from '@/core/photoView';
 
-const LINE_COLOR = 'rgb(255, 149, 0)';
+export const LINE_COLOR = 'rgb(255, 149, 0)';
 /** 選んでいない線の濃さ */
 const UNSELECTED_ALPHA = 0.7;
 /** 端の十字の、真ん中から腕の先までの長さ（CSS px） */
-const CROSS_ARM = 10;
+export const CROSS_ARM = 10;
 /** 端の十字の、真ん中に空ける隙間（CSS px）。端の真下の写真が見えるように */
 const CROSS_GAP = 3;
 /** 端の点の半径（CSS px） */
@@ -83,7 +83,7 @@ function drawLine(
   context.lineWidth = isSelected ? 4 : 3;
   context.stroke();
 
-  for (const point of [a, b]) drawEnd(context, point);
+  for (const point of [a, b]) drawEndMark(context, point);
 
   // 札。線の真ん中から、線に直交する向きへ少し離して置く（線に重ならないように）
   const label = lineLabel(line, index);
@@ -105,8 +105,11 @@ function drawLine(
 }
 
 
-/** 線の端の印。真ん中を空けた細い十字と、真ん中の小さな点。明るい写真でも見えるよう、下に薄い影を敷く */
-function drawEnd(context: CanvasRenderingContext2D, point: { x: number; y: number }): void {
+/**
+ * 線の端の印。真ん中を空けた細い十字と、真ん中の小さな点。明るい写真でも見えるよう、下に薄い影を敷く。
+ * 拡大鏡（components/photo/scaleLoupe.ts）も同じ印を描く
+ */
+export function drawEndMark(context: CanvasRenderingContext2D, point: { x: number; y: number }): void {
   context.beginPath();
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     context.moveTo(point.x + dx * CROSS_GAP, point.y + dy * CROSS_GAP);

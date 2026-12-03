@@ -14,7 +14,7 @@
  */
 
 import { photoState, selectScaleLine, updateScaleLine } from '@/core/photoState';
-import { photoPointAt } from '@/core/photoView';
+import { photoPointAt, type PhotoPoint } from '@/core/photoView';
 import { endsOnScreen } from '@/components/photo/scaleLineOverlay';
 
 /** 端からこれだけ離れて押しても掴める（CSS px）。端の印は小さいが、指先は大きいので広く取る */
@@ -26,9 +26,39 @@ const GRAB_DISTANCE = 32;
  */
 const STALE_POINTER_MS = 1000;
 
-export function createScaleLineDrag(canvas: HTMLElement, isActive: () => boolean): void {
+/** 端を動かしている間の様子。拡大鏡を出すのに使う（main.ts） */
+export interface ScaleLineDragState {
+  /** 動かしている端（写真の割合） */
+  end: PhotoPoint;
+  /** 同じ線のもう一方の端（写真の割合） */
+  other: PhotoPoint;
+  /** 指の位置（キャンバスの左上からの CSS px） */
+  finger: { x: number; y: number };
+}
+
+export interface ScaleLineDragOptions {
+  /** 端を掴んだ・動かしたときに今の様子を、離したときに null を知らせる */
+  onDrag?: (drag: ScaleLineDragState | null) => void;
+}
+
+export function createScaleLineDrag(canvas: HTMLElement, isActive: () => boolean, options: ScaleLineDragOptions = {}): void {
   /** 掴んでいる指・線・端。掴んでいなければ null */
   let grabbed: { pointerId: number; index: number; end: 'a' | 'b' } | null = null;
+
+  /** 掴んでいた端を離し、離したことを知らせる */
+  function release(): void {
+    if (!grabbed) return;
+    grabbed = null;
+    options.onDrag?.(null);
+  }
+
+  /** 掴んでいる端と指の今の様子を知らせる。end を渡さなければ、状態にある端の位置を使う */
+  function notifyDrag(finger: { x: number; y: number }, end?: PhotoPoint): void {
+    if (!grabbed || !options.onDrag) return;
+    const line = photoState.get().scaleLines[grabbed.index];
+    if (!line) return;
+    options.onDrag({ end: end ?? line[grabbed.end], other: line[grabbed.end === 'a' ? 'b' : 'a'], finger });
+  }
   /** 触れている指と、最後に知らせが来た時刻 */
   const touching = new Map<number, number>();
 
@@ -54,7 +84,7 @@ export function createScaleLineDrag(canvas: HTMLElement, isActive: () => boolean
     // ほかの指が触れたら、掴んでいた端を離す（2 本指は写真に寄る操作）。
     // 掴んだ指の「離した」が届いていなかったときも、ここで離れる
     if (grabbed && grabbed.pointerId !== event.pointerId) {
-      grabbed = null;
+      release();
       return;
     }
     if (hasOtherPointer(event.pointerId)) return;
@@ -75,6 +105,7 @@ export function createScaleLineDrag(canvas: HTMLElement, isActive: () => boolean
       grabbed = { pointerId: event.pointerId, index: nearest.index, end: nearest.end };
       selectScaleLine(nearest.index);
       canvas.setPointerCapture(event.pointerId);
+      notifyDrag({ x: at.x, y: at.y });
     }
   });
 
@@ -83,13 +114,15 @@ export function createScaleLineDrag(canvas: HTMLElement, isActive: () => boolean
     // 端を掴んだ指の動きだけを使う。「1 本目の指」と報告されても、ほかの指では動かさない
     if (!grabbed || event.pointerId !== grabbed.pointerId || !isActive()) return;
     if (hasOtherPointer(event.pointerId)) {
-      grabbed = null;
+      release();
       return;
     }
     const at = locate(event);
     const point = photoPointAt(photoState.get().view, { u: at.u, v: at.v });
     // 写真の外には出さない。出すと端が掴めなくなる
-    updateScaleLine(grabbed.index, { [grabbed.end]: { x: clamp01(point.x), y: clamp01(point.y) } });
+    const end = { x: clamp01(point.x), y: clamp01(point.y) };
+    updateScaleLine(grabbed.index, { [grabbed.end]: end });
+    notifyDrag({ x: at.x, y: at.y }, end);
   });
 
   // キャンバスの外で離した指も数えから外すよう、画面全体で受ける
@@ -98,7 +131,7 @@ export function createScaleLineDrag(canvas: HTMLElement, isActive: () => boolean
       type,
       (event) => {
         touching.delete(event.pointerId);
-        if (grabbed?.pointerId === event.pointerId) grabbed = null;
+        if (grabbed?.pointerId === event.pointerId) release();
       },
       true
     );

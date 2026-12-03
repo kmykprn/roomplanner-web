@@ -125,3 +125,13 @@ src/
   - 表示ボタンを作って 3D の絵の上に置き、状態の変化を受けて出す・隠すと押されている見た目を命じる。押されたら `setScaleLinesShown` で入れ替える
 - `core/photoState.ts` … `showsScaleLines`（通常の画面でも線を出すか）と `setScaleLinesShown`。端末には残さない（persistence は書かない）
 - `components/photo/scaleLineOverlay.ts` … 端の印を、真ん中を空けた十字と小さな点にする。線は十字の腕の先で止める
+
+## 追記：線の端を動かす間の拡大鏡（2026-12-03）
+
+- `core/loupeGeometry.ts`（新規。計算だけ）
+  - `loupeSource(...)` … 端のまわりの、写真のどの範囲（写真の画素）を拡大鏡に写すか。今見えている大きさの何倍にするかから決める
+  - `clipToImage(...)` … その範囲のうち写真の中にある部分と、拡大鏡のどこに描くか（写真の外を指定すると描けない端末があるため、自分で切る）
+  - `loupePosition(...)` … 拡大鏡を置く位置。指の真上、上にはみ出すなら下、左右は画面の中に収める
+- `components/photo/scaleLoupe.ts`（新規。見た目だけ）… `show({ left, top, image, source, direction })` / `hide()`。丸く切った小さなキャンバスに、写真の一部と、真ん中の十字・点、線の向きを描く。指の操作は通す
+- `interaction/scaleLineDrag.ts` … 端を掴んだ・動かした・離したことを `onDrag` で知らせる（端の位置・もう一方の端・指の位置。離したら null）
+- `main.ts` … `onDrag` を受けて、写真の画像（背景の URL から読んだもの）と上の計算で拡大鏡を出す・隠す
