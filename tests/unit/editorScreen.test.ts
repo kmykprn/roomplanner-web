@@ -59,7 +59,17 @@ interface FakeScalePanel {
   setSaveState: Mock;
 }
 
+/** 作られた線の表示ボタンの偽物 */
+interface FakeLinesToggle {
+  element: HTMLElement;
+  onToggle: () => void;
+  show: Mock;
+  hide: Mock;
+  setPressed: Mock;
+}
+
 const createdGuides = vi.hoisted(() => [] as FakeGuide[]);
+const createdLinesToggles = vi.hoisted(() => [] as FakeLinesToggle[]);
 const createdScalePanels = vi.hoisted(() => [] as FakeScalePanel[]);
 const createdMenus = vi.hoisted(() => [] as FakeMenu[]);
 const createdFramePanels = vi.hoisted(() => [] as FakeFramePanel[]);
@@ -112,6 +122,14 @@ vi.mock('@/components/photo/photoScalePanel', () => ({
   },
 }));
 
+vi.mock('@/components/photo/scaleLinesToggle', () => ({
+  createScaleLinesToggle: ({ onToggle }: { onToggle: () => void }) => {
+    const toggle: FakeLinesToggle = { element: document.createElement('button'), onToggle, show: vi.fn(), hide: vi.fn(), setPressed: vi.fn() };
+    createdLinesToggles.push(toggle);
+    return toggle;
+  },
+}));
+
 vi.mock('@/core/photoState', async () => {
   const { createStore } = await vi.importActual<typeof import('@/core/store')>('@/core/store');
   return {
@@ -125,6 +143,7 @@ vi.mock('@/core/photoState', async () => {
       scaleLines: [],
       selectedScaleLine: 0,
       measure: { status: 'idle' },
+      showsScaleLines: false,
     }),
     replaceBackgroundPhoto: vi.fn(),
     setPhotoView: vi.fn(),
@@ -140,6 +159,7 @@ vi.mock('@/core/photoState', async () => {
     updateScaleLine: vi.fn(),
     hasUnsavedScale: vi.fn(() => false),
     measureRoom: vi.fn(async () => true),
+    setScaleLinesShown: vi.fn(),
   };
 });
 
@@ -155,6 +175,8 @@ import {
   backgroundMenuShownFor,
   createEditorScreen,
   guideInstructionFor,
+  scaleLinesToggleShownFor,
+  scaleOverlayFor,
   scaleRowsFor,
   scaleSaveStateFor,
 } from '@/screens/editorScreen';
@@ -166,6 +188,7 @@ import {
   removeScaleLine,
   selectScaleLine,
   setScaleLines,
+  setScaleLinesShown,
   updateScaleLine,
   photoState,
   replaceBackgroundPhoto,
@@ -191,7 +214,8 @@ function openScreen() {
   const menu = createdMenus[createdMenus.length - 1];
   const framePanel = createdFramePanels[createdFramePanels.length - 1];
   const scalePanel = createdScalePanels[createdScalePanels.length - 1];
-  return { screen, guide, menu, framePanel, scalePanel, viewport };
+  const linesToggle = createdLinesToggles[createdLinesToggles.length - 1];
+  return { screen, guide, menu, framePanel, scalePanel, linesToggle, viewport };
 }
 
 /** 案内に命じた回数の合計 */
@@ -209,6 +233,7 @@ beforeEach(() => {
     scaleLines: [],
     selectedScaleLine: 0,
     measure: { status: 'idle' },
+    showsScaleLines: false,
   } as never);
   modeState.set({ mode: 'photo' });
   (hasUnsavedScale as Mock).mockReturnValue(false);
@@ -363,7 +388,7 @@ describe('編集画面の［⋯］の出し分け', () => {
 
   it('［⋯］を、背景を選ぶ案内のあとに、3D の絵の上に置く', () => {
     const { guide, menu, viewport } = openScreen();
-    expect([...viewport.children]).toEqual([guide.element, menu.element]);
+    expect([...viewport.children].slice(0, 2)).toEqual([guide.element, menu.element]);
   });
 
   it('背景の状態が変わると、指示が変わる', () => {
@@ -729,5 +754,110 @@ describe('編集画面の寸法のぶん', () => {
     expect((updateScaleLine as Mock).mock.calls[0][1].length).toBeCloseTo(1.2, 10);
     scalePanel.handlers.onLengthInput(0, '3');
     expect(updateScaleLine).toHaveBeenLastCalledWith(0, { length: null });
+  });
+});
+
+describe('計測した線の表示ボタンを出すかの判断', () => {
+  /** ボタンを出す条件がすべてそろった状態 */
+  const shown = { isPhoto: true, backgroundStatus: 'ready', isAdjusting: false, hasMeasuredLines: true } as const;
+
+  it('写真モードで、写真があり、調整の画面に入っておらず、長さを入れた線があるとき、出す', () => {
+    expect(scaleLinesToggleShownFor(shown)).toBe(true);
+  });
+
+  it('長さを入れた線が無ければ出さない', () => {
+    expect(scaleLinesToggleShownFor({ ...shown, hasMeasuredLines: false })).toBe(false);
+  });
+
+  it('調整の画面（拡大・縮小・計測・家具を隠す範囲）に入っていれば出さない', () => {
+    expect(scaleLinesToggleShownFor({ ...shown, isAdjusting: true })).toBe(false);
+  });
+
+  it('部屋モード・写真が無い・読み込み中なら出さない', () => {
+    expect(scaleLinesToggleShownFor({ ...shown, isPhoto: false })).toBe(false);
+    for (const backgroundStatus of ['idle', 'loading', 'restoring', 'failed'] as const) {
+      expect(scaleLinesToggleShownFor({ ...shown, backgroundStatus })).toBe(false);
+    }
+  });
+});
+
+describe('写真の上に描く線の判断', () => {
+  const measured = lineOf(1.2);
+  const unmeasured = lineOf(null, 0.7);
+  const base = {
+    isPhoto: true,
+    isScaling: false,
+    isAdjusting: false,
+    showsScaleLines: false,
+    scaleLines: [measured, unmeasured],
+    selectedScaleLine: 1,
+  };
+
+  it('計測の画面の間は、長さの無い線も含めて全部描き、選んでいる線を目立たせる', () => {
+    expect(scaleOverlayFor({ ...base, isScaling: true, isAdjusting: true })).toEqual({ lines: [measured, unmeasured], selected: 1 });
+  });
+
+  it('通常の画面で表示にしていれば、長さを入れた線だけを、どれも目立たせずに描く', () => {
+    expect(scaleOverlayFor({ ...base, showsScaleLines: true })).toEqual({ lines: [measured], selected: -1 });
+  });
+
+  it('通常の画面で表示にしていなければ、描かない', () => {
+    expect(scaleOverlayFor(base)).toEqual({ lines: [], selected: -1 });
+  });
+
+  it('ほかの調整の画面（拡大・縮小など）の間は、表示にしていても描かない', () => {
+    expect(scaleOverlayFor({ ...base, showsScaleLines: true, isAdjusting: true })).toEqual({ lines: [], selected: -1 });
+  });
+
+  it('部屋モードでは描かない', () => {
+    expect(scaleOverlayFor({ ...base, isPhoto: false, isScaling: true })).toEqual({ lines: [], selected: -1 });
+  });
+});
+
+describe('編集画面の、計測した線の表示ボタンのぶん', () => {
+  const setLinesState = (scaleLines: ReturnType<typeof lineOf>[]) => photoState.set({ scaleLines } as never);
+
+  it('ボタンを、3D の絵の上に置く', () => {
+    const { linesToggle, viewport } = openScreen();
+    expect([...viewport.children]).toContain(linesToggle.element);
+  });
+
+  it('長さを入れた線があり、写真があれば出し、線の長さを外すと隠す', () => {
+    setStatus('ready');
+    const { linesToggle } = openScreen();
+    expect(linesToggle.hide).toHaveBeenCalledTimes(1);
+    setLinesState([lineOf(1.2)]);
+    expect(linesToggle.show).toHaveBeenCalledTimes(1);
+    setLinesState([lineOf(null)]);
+    expect(linesToggle.hide).toHaveBeenCalledTimes(2);
+  });
+
+  it('調整の画面に入ると隠し、出るとまた出す', () => {
+    setStatus('ready');
+    setLinesState([lineOf(1.2)]);
+    const { linesToggle } = openScreen();
+    photoState.set({ isScaling: true } as never);
+    expect(linesToggle.hide).toHaveBeenCalledTimes(1);
+    photoState.set({ isScaling: false } as never);
+    expect(linesToggle.show).toHaveBeenCalledTimes(2);
+  });
+
+  it('表示にしているかを、押されている見た目に映す。同じなら命じ直さない', () => {
+    const { linesToggle } = openScreen();
+    expect(linesToggle.setPressed).toHaveBeenLastCalledWith(false);
+    photoState.set({ showsScaleLines: true } as never);
+    expect(linesToggle.setPressed).toHaveBeenLastCalledWith(true);
+    const count = linesToggle.setPressed.mock.calls.length;
+    photoState.set({ furniture: [{ id: 'chair' }] } as never);
+    expect(linesToggle.setPressed).toHaveBeenCalledTimes(count);
+  });
+
+  it('押すと、表示と非表示を入れ替える', () => {
+    const { linesToggle } = openScreen();
+    linesToggle.onToggle();
+    expect(setScaleLinesShown).toHaveBeenLastCalledWith(true);
+    photoState.set({ showsScaleLines: true } as never);
+    linesToggle.onToggle();
+    expect(setScaleLinesShown).toHaveBeenLastCalledWith(false);
   });
 });

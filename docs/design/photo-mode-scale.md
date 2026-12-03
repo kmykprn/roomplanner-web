@@ -113,3 +113,15 @@ src/
   - ［⋯］→ 寸法 → 線が写真の上に出て、家具が隠れる → 終えると家具が戻り、見え方が入る前に戻る
   - 1 本指で線の端を動かせる
   - 長さを入れて保存すると、奥行きの直し方が決まり、端末に残る
+
+## 追記：計測の画面の微修正（2026-12-03）
+
+要件の変更（名前を「計測」に、説明の文を消す、端の印を小さく、通常の画面で線を表示）に合わせて足したもの。
+
+- `components/photo/scaleLinesToggle.ts`（新規）… 写真の右下の線の表示ボタンの見た目だけ。`show()` / `hide()` / `setPressed(pressed)` と、押されたときの `onToggle`
+- `screens/editorScreen.ts`
+  - `scaleLinesToggleShownFor(...)` … 表示ボタンを出すか（判断だけ）
+  - `scaleOverlayFor(...)` … 写真の上にどの線を描き、どれを目立たせるか（判断だけ）。main.ts の `applyScaling` が使う
+  - 表示ボタンを作って 3D の絵の上に置き、状態の変化を受けて出す・隠すと押されている見た目を命じる。押されたら `setScaleLinesShown` で入れ替える
+- `core/photoState.ts` … `showsScaleLines`（通常の画面でも線を出すか）と `setScaleLinesShown`。端末には残さない（persistence は書かない）
+- `components/photo/scaleLineOverlay.ts` … 端の印を、真ん中を空けた十字と小さな点にする。線は十字の腕の先で止める

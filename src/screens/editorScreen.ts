@@ -5,7 +5,7 @@
  * 画面に使う部品（components/）を作って置き、状態（core/）の変化を受けて部品に命じる。
  * ボタンが押されたら、core の処理を呼ぶ。計算や状態のルールはここに書かない。
  *
- * 今は写真モードの「写真が無いとき」「［⋯］のメニュー」「拡大・縮小」「寸法」のぶんだけを持つ。
+ * 今は写真モードの「写真が無いとき」「［⋯］のメニュー」「拡大・縮小」「計測」のぶんだけを持つ。
  * ほかの状態に取り組むたびに、main.ts から少しずつ移してくる
  */
 
@@ -13,6 +13,7 @@ import { createBackgroundEditMenu, type BackgroundEditMenu } from '@/components/
 import { createBackgroundPickGuide, type BackgroundPickGuide } from '@/components/photo/backgroundPickGuide';
 import { createPhotoFramePanel, type PhotoFramePanel } from '@/components/photo/photoFramePanel';
 import { createPhotoScalePanel, type PhotoScalePanel, type ScaleRows } from '@/components/photo/photoScalePanel';
+import { createScaleLinesToggle, type ScaleLinesToggle } from '@/components/photo/scaleLinesToggle';
 import { isPhotoMode, modeState } from '@/core/mode';
 import {
   addScaleLine,
@@ -27,6 +28,7 @@ import {
   setMasking,
   setPhotoView,
   setScaleLines,
+  setScaleLinesShown,
   setScaling,
   startAnalysis,
   updateScaleLine,
@@ -34,7 +36,7 @@ import {
   type MeasureState,
 } from '@/core/photoState';
 import { DEFAULT_PHOTO_VIEW, scaleToSlider, sliderToScale, type PhotoView } from '@/core/photoView';
-import { lengthFromInput, MAX_SCALE_LINES, type ScaleLine } from '@/core/scaleLine';
+import { lengthFromInput, MAX_SCALE_LINES, measuredLines, type ScaleLine } from '@/core/scaleLine';
 import { pickImage } from '@/platform/picker';
 
 /** 背景を選ぶ案内に何を命じるか */
@@ -101,6 +103,53 @@ export function scaleSaveStateFor(measure: MeasureState, hasUnsaved: boolean): {
   return { locked: running, pending: !running && hasUnsaved };
 }
 
+/** 計測した線の表示ボタンを出すかを決めるのに見るもの */
+export interface ScaleLinesToggleConditions {
+  isPhoto: boolean;
+  backgroundStatus: BackgroundStatus;
+  /** 調整の画面（拡大・縮小・計測・家具を隠す範囲）のどれかに入っている */
+  isAdjusting: boolean;
+  /** 長さを入れた線がある */
+  hasMeasuredLines: boolean;
+}
+
+/**
+ * 写真の右下の、計測した線の表示ボタンを出すか。
+ * 写真モードで写真があり、調整の画面に入っておらず、長さを入れた線があるときだけ出す（線が無ければ切り替えるものが無い）
+ */
+export function scaleLinesToggleShownFor(conditions: ScaleLinesToggleConditions): boolean {
+  const { isPhoto, backgroundStatus, isAdjusting, hasMeasuredLines } = conditions;
+  return isPhoto && backgroundStatus === 'ready' && !isAdjusting && hasMeasuredLines;
+}
+
+/** 写真の上に描く線を決めるのに見るもの */
+export interface ScaleOverlayConditions {
+  isPhoto: boolean;
+  /** 計測の画面に入っている */
+  isScaling: boolean;
+  /** 調整の画面（拡大・縮小・計測・家具を隠す範囲）のどれかに入っている */
+  isAdjusting: boolean;
+  /** 通常の画面でも線を出すことにしている */
+  showsScaleLines: boolean;
+  scaleLines: ScaleLine[];
+  selectedScaleLine: number;
+}
+
+/**
+ * 写真の上に描く線と、目立たせる線の番号（-1 はどれも目立たせない）。
+ *
+ *   計測の画面の間        … 長さの無い線も含めて全部。選んでいる線を目立たせる（合わせる途中なので）
+ *   通常の画面で表示中    … 長さを入れた線だけ。どれも目立たせない（見るだけで動かせないので）
+ *   それ以外              … 描かない（ほかの調整の画面の間も描かない）
+ */
+export function scaleOverlayFor(conditions: ScaleOverlayConditions): { lines: ScaleLine[]; selected: number } {
+  const { isPhoto, isScaling, isAdjusting, showsScaleLines, scaleLines, selectedScaleLine } = conditions;
+  if (!isPhoto) return { lines: [], selected: -1 };
+  if (isScaling) return { lines: scaleLines, selected: selectedScaleLine };
+  if (showsScaleLines && !isAdjusting) return { lines: measuredLines(scaleLines), selected: -1 };
+  return { lines: [], selected: -1 };
+}
+
 export interface EditorScreenOptions {
   /** 3D の絵を描く場所。案内はこの上に重ねる */
   viewport: HTMLElement;
@@ -146,6 +195,11 @@ export function createEditorScreen({ viewport }: EditorScreenOptions): EditorScr
   viewport.append(menu.element);
   let isFullscreen = false;
   const showMenuForBackground = connectMenu(menu, () => isFullscreen);
+
+  // 計測した線の表示ボタン。全画面の間も、写真を見るために出したままにする
+  const linesToggle = createScaleLinesToggle({ onToggle: () => setScaleLinesShown(!photoState.get().showsScaleLines) });
+  viewport.append(linesToggle.element);
+  connectLinesToggle(linesToggle);
 
   const framePanel = createFramingScreen();
   const scalePanel = createScalingScreen();
@@ -329,4 +383,36 @@ function createScalingScreen(): PhotoScalePanel {
   showScalingForBackground();
   photoState.subscribe(showScalingForBackground);
   return panel;
+}
+
+/**
+ * 背景の状態・モードが変わるたびに、計測した線の表示ボタンに出す・隠すと、押されている見た目を命じ直す。
+ * 案内と同じく、前回と同じ指示なら何もしない
+ */
+function connectLinesToggle(toggle: ScaleLinesToggle): void {
+  let lastShown: boolean | null = null;
+  let lastPressed: boolean | null = null;
+
+  function showLinesToggleForBackground(): void {
+    const { backgroundStatus, isFramingPhoto, isScaling, isMasking, scaleLines, showsScaleLines } = photoState.get();
+    const shown = scaleLinesToggleShownFor({
+      isPhoto: isPhotoMode(),
+      backgroundStatus,
+      isAdjusting: isFramingPhoto || isScaling || isMasking,
+      hasMeasuredLines: measuredLines(scaleLines).length > 0,
+    });
+    if (shown !== lastShown) {
+      lastShown = shown;
+      if (shown) toggle.show();
+      else toggle.hide();
+    }
+    if (showsScaleLines !== lastPressed) {
+      lastPressed = showsScaleLines;
+      toggle.setPressed(showsScaleLines);
+    }
+  }
+
+  showLinesToggleForBackground();
+  photoState.subscribe(showLinesToggleForBackground);
+  modeState.subscribe(showLinesToggleForBackground);
 }

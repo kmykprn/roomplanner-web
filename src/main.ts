@@ -37,7 +37,7 @@ import { createMaskPaint } from '@/interaction/maskPaint';
 import { createBottomSheet } from '@/ui/bottomSheet';
 import { createSceneHeader } from '@/ui/sceneHeader';
 import { createScenePage } from '@/ui/scenePage';
-import { createEditorScreen } from '@/screens/editorScreen';
+import { createEditorScreen, scaleOverlayFor } from '@/screens/editorScreen';
 import { createFullscreenButton } from '@/ui/fullscreenButton';
 import { appState, roomScene } from '@/core/appState';
 import {
@@ -367,17 +367,25 @@ modeState.subscribe(applyMode);
 photoState.subscribe(applyBackground);
 photoState.subscribe(applyPhotoView);
 /**
- * 寸法を合わせている間の見せ方。線を写真の上の層に描く。
+ * 計測の線の見せ方。線を写真の上の層に描く（どの線を描くかは編集画面の scaleOverlayFor が決める）。
  *
- * **家具と影は隠す。** 線を合わせる物が家具に隠れないように。画面を閉じると元どおり出す
+ *   計測の画面の間   … 線を全部描き、**家具と影は隠す。** 線を合わせる物が家具に隠れないように。画面を閉じると元どおり出す
+ *   通常の画面       … 写真の右下のボタンで表示にしていれば、長さを入れた線を家具の上に描く
  */
 function applyScaling(): void {
-  const { isScaling, scaleLines, selectedScaleLine, view } = photoState.get();
-  const scaling = isPhotoMode() && isScaling;
+  const { isScaling, isFramingPhoto, isMasking, showsScaleLines, scaleLines, selectedScaleLine, view } = photoState.get();
   photoFurniture.group.visible = isPhotoMode() && !isScaling;
   photoShadow.group.visible = isPhotoMode() && !isScaling;
   photoShadow.setGrounds(false, groundsOf(photoState.get().furniture));
-  drawScaleLines(viewer.overlayLayer, scaling ? scaleLines : [], selectedScaleLine, view);
+  const overlay = scaleOverlayFor({
+    isPhoto: isPhotoMode(),
+    isScaling,
+    isAdjusting: isFramingPhoto || isScaling || isMasking,
+    showsScaleLines,
+    scaleLines,
+    selectedScaleLine,
+  });
+  drawScaleLines(viewer.overlayLayer, overlay.lines, overlay.selected, view);
 }
 photoState.subscribe(applyScaling);
 modeState.subscribe(applyScaling);
