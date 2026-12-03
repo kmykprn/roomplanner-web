@@ -28,6 +28,7 @@ import { createWallVisibility } from '@/interaction/wallVisibility';
 import { createFurnitureDrag } from '@/interaction/furnitureDrag';
 import { applyPhotoCamera, floorPointOnScreen, screenHeightShare } from '@/interaction/photoCamera';
 import { createPhotoZoom } from '@/interaction/photoZoom';
+import { createPointerLog, wantsPointerLog } from '@/debug/pointerLog';
 import { createScaleLineDrag } from '@/interaction/scaleLineDrag';
 import { createPhotoPan } from '@/interaction/photoPan';
 import { createLiftHandle } from '@/interaction/liftHandle';
@@ -175,6 +176,9 @@ createPhotoPan(viewer.canvas, () => isPhotoMode() && photoState.get().isFramingP
 
 // 隠す場所を塗る。「隠す」タブを開いている間だけ効く
 createMaskPaint(viewer.canvas);
+
+// 調査用：URL に ?debug=pointer を付けたときだけ、指の知らせを画面の左上に出す（iPhone の実機で調べるため）
+if (wantsPointerLog(window.location.search)) createPointerLog();
 
 // 写真に寄る操作。2本指のときだけ動くので、家具のドラッグとは取り合わない。
 // 写真がまだ無いうちは効かせない（寄る相手が無いのに3Dだけ拡大されると訳が分からない）
