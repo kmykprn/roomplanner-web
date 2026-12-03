@@ -1,11 +1,11 @@
 /**
- * 「家具を隠す範囲」の画面。写真の右上の［⋯］（components/backgroundEditMenu.ts）から入る。
+ * 「家具を隠す範囲」の画面。写真の右上の［⋯］（components/photo/backgroundEditMenu.ts）から入る。
  *
  * 背景の画像の中で家具を隠す物（ソファや机など）を囲ってもらう。囲った物ごとに見えない板が立ち
  * （core/maskRegions.ts）、その物より奥にある家具の部分だけが隠れる。手前に置いた家具や、囲っていない物に
  * 重ねた家具は隠れない。
  *
- *   上の段 … 「‹ 戻る」と見出し（ui/subScreen.ts）
+ *   上の段 … 「‹ 戻る」と見出し（components/common/subScreen.ts）
  *   案内   … いまなにをすればいいかを、道具と進み具合に合わせて 1 文で出す（消しゴムは出さない）
  *   部品   … 道具（なぞる・点で囲む・消しゴム）と、道具ごとの設定（細い・太い、囲みを閉じる）を 1 行に
  *   下の段 … 「ひとつ戻す」「すべて消す」と「保存」
@@ -15,7 +15,7 @@
  */
 
 import { MIN_CORNERS, maskEditor } from '@/core/maskEditor';
-import { createQuietButton, createSubScreen } from '@/ui/subScreen';
+import { createQuietButton, createSubScreen } from '@/components/common/subScreen';
 import {
   clearMask,
   photoState,

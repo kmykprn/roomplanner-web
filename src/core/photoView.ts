@@ -71,6 +71,25 @@ export function maxScale(): number {
   return MAX_SCALE;
 }
 
+/** 拡大・縮小のバーの目盛りの数。左端が 0、右端がこの値 */
+export const SLIDER_STEPS = 1000;
+
+/**
+ * バーの位置（0〜SLIDER_STEPS）を倍率にする。
+ * 倍率の下限〜上限を、バーの左端〜右端に**掛け算で**対応させる（同じだけ動かすと、同じ割合だけ倍率が変わる）
+ */
+export function sliderToScale(position: number): number {
+  const low = minScale();
+  return low * (maxScale() / low) ** (position / SLIDER_STEPS);
+}
+
+/** 倍率をバーの位置（0〜SLIDER_STEPS の整数）にする。範囲の外の倍率は、バーの端に収める。sliderToScale の逆 */
+export function scaleToSlider(scale: number): number {
+  const low = minScale();
+  const position = Math.log(scale / low) / Math.log(maxScale() / low);
+  return Math.round(Math.min(1, Math.max(0, position)) * SLIDER_STEPS);
+}
+
 /**
  * 見ている場所を、写真からはみ出さないところまで戻す。
  *

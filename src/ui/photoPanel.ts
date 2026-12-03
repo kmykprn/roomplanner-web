@@ -1,8 +1,8 @@
 /**
- * 写真モードの背景の調整の画面。写真の右上の［⋯］（components/backgroundEditMenu.ts）で選んだときだけ、下のパネルに出す。
+ * 写真モードの背景の調整の画面。写真の右上の［⋯］（components/photo/backgroundEditMenu.ts）で選んだときだけ、下のパネルに出す。
  *
- *   拡大・縮小         … ui/framePanel.ts
- *   寸法               … ui/scalePanel.ts
+ *   拡大・縮小         … components/photo/photoFramePanel.ts
+ *   寸法               … components/photo/photoScalePanel.ts
  *   家具を隠す範囲     … ui/maskPanel.ts
  *
  * どれも「‹ 戻る」か「保存」で閉じ、下のパネルは置いた家具の一覧に戻る（ui/bottomSheet.ts）。
@@ -10,21 +10,23 @@
  */
 
 import { createMaskPanel } from '@/ui/maskPanel';
-import { createScalePanel } from '@/ui/scalePanel';
-import { createFramePanel } from '@/ui/framePanel';
 import { photoState } from '@/core/photoState';
 
-export function createPhotoPanel(): HTMLElement {
+export interface PhotoPanelOptions {
+  /** 拡大・縮小の画面。編集画面（screens/editorScreen.ts）が作って出し入れする */
+  framePanel: HTMLElement;
+  /** 寸法の画面。拡大・縮小と同じく、編集画面が作って出し入れする */
+  scalePanel: HTMLElement;
+}
+
+export function createPhotoPanel({ framePanel, scalePanel }: PhotoPanelOptions): HTMLElement {
   const panel = document.createElement('div');
   panel.className = 'photo';
   /** 家具を隠す範囲を指定する画面 */
   const mask = createMaskPanel();
-  /** 寸法を合わせる画面 */
-  const scale = createScalePanel();
-  /** 拡大・縮小する画面 */
-  const frame = createFramePanel();
-  // どの画面も、自分の状態（isFramingPhoto など）を見て自分で出し入れする
-  panel.append(frame, scale, mask);
+  // 家具を隠す範囲の画面は、自分の状態（isMasking）を見て自分で出し入れする。
+  // 拡大・縮小と寸法の画面は、編集画面が出し入れする
+  panel.append(framePanel, scalePanel, mask);
   return panel;
 }
 

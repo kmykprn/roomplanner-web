@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createMenuSheet } from '@/components/menuSheet';
+import { createMenuSheet } from '@/components/common/menuSheet';
 
 /**
- * 下から出るメニュー（components/menuSheet.ts）。
+ * 下から出るメニュー（components/common/menuSheet.ts）。
  * 写真の右上の［⋯］と、ホームのタイルの ⋯ の両方で使う
  */
 

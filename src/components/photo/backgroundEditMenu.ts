@@ -2,8 +2,8 @@
  * 写真モードで、写真の右上に重ねる［⋯］。押すと背景の編集メニューが下から出る。
  *
  *   背景の画像を変更                  … 画像を選び直す
- *   拡大・縮小                        … ui/framePanel.ts（下のパネルに出す。ui/photoPanel.ts）
- *   寸法                              … ui/scalePanel.ts
+ *   拡大・縮小                        … components/photo/photoFramePanel.ts（下のパネルに出す。ui/photoPanel.ts）
+ *   寸法                              … components/photo/photoScalePanel.ts
  *   家具を隠す範囲                    … ui/maskPanel.ts
  *   背景の画像を外す                  … 赤い文字（取り消せない）
  *
@@ -16,7 +16,7 @@
  * 押せるのは丸の部分だけ。まわりの指の操作（家具のドラッグ）は下のキャンバスに通す（style.css の .photo-menu）
  */
 
-import { createMenuSheet } from '@/components/menuSheet';
+import { createMenuSheet } from '@/components/common/menuSheet';
 import { createIcon } from '@/ui/icons';
 
 export interface BackgroundEditMenuHandlers {

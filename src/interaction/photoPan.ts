@@ -1,7 +1,7 @@
 /**
  * 表示する範囲を調整している間だけ、1 本指で写真をずらす。
  *
- * 拡大・縮小は 2 本指（interaction/photoZoom.ts）と、「表示する範囲」のバー（ui/framePanel.ts）。
+ * 拡大・縮小は 2 本指（interaction/photoZoom.ts）と、「表示する範囲」のバー（components/photo/photoFramePanel.ts）。
  * 2 本目の指が来たら、ずらすのをやめて拡大・縮小に譲る。
  */
 

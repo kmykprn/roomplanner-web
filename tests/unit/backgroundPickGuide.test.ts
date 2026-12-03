@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createBackgroundPickGuide } from '@/components/backgroundPickGuide';
+import { createBackgroundPickGuide } from '@/components/photo/backgroundPickGuide';
 
 /**
- * 背景を選ぶ案内（components/backgroundPickGuide.ts）。
+ * 背景を選ぶ案内（components/photo/backgroundPickGuide.ts）。
  * 編集画面から言われたとおりに表示を変えるだけで、背景の状態もモードも自分では見ない
  */
 
