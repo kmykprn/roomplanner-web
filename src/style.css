@@ -698,7 +698,7 @@ body {
 }
 
 /* 設定画面のような「見出し・いまの値・右端」の 1 行。行ごとボタンにもなる */
-/* 背景の調整の各画面（ui/subScreen.ts）: 上に「戻る」と見出し、下に「完了」 */
+/* 背景の調整の各画面（components/common/subScreen.ts）: 上に「戻る」と見出し、下に「完了」 */
 .sub {
   display: grid;
   gap: 12px;
@@ -2581,7 +2581,7 @@ body {
   height: 13px;
 }
 
-/* 写真の右上の［⋯］（components/backgroundEditMenu.ts）。どんな写真の上でも見えるよう、白い丸に薄い影。
+/* 写真の右上の［⋯］（components/photo/backgroundEditMenu.ts）。どんな写真の上でも見えるよう、白い丸に薄い影。
    押せるのは丸だけで、まわりの指の操作（家具のドラッグ）は下のキャンバスに通す */
 /* 絵の右下の全画面のボタン。白い丸に黄緑の斜めの矢印（ui/fullscreenButton.ts） */
 .view-full {

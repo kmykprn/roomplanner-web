@@ -1,7 +1,7 @@
 /**
  * 下から出るメニュー。外側（暗くした所）を押すか、項目を選ぶと閉じる。
  *
- * 写真の右上の［⋯］（components/backgroundEditMenu.ts）と、
+ * 写真の右上の［⋯］（components/photo/backgroundEditMenu.ts）と、
  * ホームのタイルの ⋯（ui/scenePage.ts）の両方で使う
  */
 

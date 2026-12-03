@@ -24,7 +24,7 @@ import {
 import { createNavFooter } from '@/ui/footerBar';
 import { createIcon } from '@/ui/icons';
 import { askName } from '@/ui/nameDialog';
-import { createMenuSheet } from '@/components/menuSheet';
+import { createMenuSheet } from '@/components/common/menuSheet';
 
 export interface ScenePage {
   element: HTMLElement;

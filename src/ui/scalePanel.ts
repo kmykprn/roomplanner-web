@@ -1,5 +1,5 @@
 /**
- * 「寸法」の画面。写真の右上の［⋯］（components/backgroundEditMenu.ts）から入る。
+ * 「寸法」の画面。写真の右上の［⋯］（components/photo/backgroundEditMenu.ts）から入る。
  *
  * 背景の画像の上にオレンジの線が出る（ui/scaleLineOverlay.ts）。利用者はその両端を、
  * 長さの分かる物に合わせ、実際の長さを cm で入れる。線は最大 5 本まで足せ、増やすほど正確になる。
@@ -24,7 +24,7 @@ import {
 } from '@/core/photoState';
 import { MAX_SCALE_LINES, type ScaleLine } from '@/core/scaleLine';
 import { createMeasureStatus } from '@/ui/measureStatus';
-import { createSentences, createSubScreen } from '@/ui/subScreen';
+import { createSentences, createSubScreen } from '@/components/common/subScreen';
 
 /** 長さとして受け付ける範囲（cm） */
 const LENGTH_LIMITS = { min: 5, max: 2000 };

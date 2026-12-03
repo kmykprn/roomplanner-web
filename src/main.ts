@@ -395,7 +395,7 @@ const nav = {
   onCreate: (kind: SceneKind) => void createAndEnter(kind),
   onFurniture: () => bottomSheet.openFurnitureLibrary(),
 };
-const bottomSheet = createBottomSheet(app, { nav });
+const bottomSheet = createBottomSheet(app, { nav, photoFramePanel: editor.framePanel });
 // 保存した背景と部屋の一覧。編集の画面の上に重ねる。アプリを開いたときは背景の一覧から。
 // 背景も部屋も 1 つも無ければ、一覧ではなく新しい背景の編集から始める（空の一覧から ＋ を押す手間を省く）
 const scenePage = createScenePage({ onOpen: enterScene, onCreate: (kind) => void createAndEnter(kind), onFurniture: openFurnitureFromHome });

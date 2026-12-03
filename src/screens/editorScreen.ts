@@ -1,16 +1,17 @@
 /**
  * 編集画面（部屋モード・写真モードで家具を置く画面）。
- * docs/design/photo-mode-empty.md、docs/design/photo-mode-menu.md。
+ * docs/design/photo-mode-empty.md、photo-mode-menu.md、photo-mode-frame.md。
  *
  * 画面に使う部品（components/）を作って置き、状態（core/）の変化を受けて部品に命じる。
  * ボタンが押されたら、core の処理を呼ぶ。計算や状態のルールはここに書かない。
  *
- * 今は写真モードの「写真が無いとき」と「［⋯］のメニュー」のぶんだけを持つ。
+ * 今は写真モードの「写真が無いとき」「［⋯］のメニュー」「拡大・縮小」のぶんだけを持つ。
  * ほかの状態に取り組むたびに、main.ts から少しずつ移してくる
  */
 
-import { createBackgroundEditMenu, type BackgroundEditMenu } from '@/components/backgroundEditMenu';
-import { createBackgroundPickGuide, type BackgroundPickGuide } from '@/components/backgroundPickGuide';
+import { createBackgroundEditMenu, type BackgroundEditMenu } from '@/components/photo/backgroundEditMenu';
+import { createBackgroundPickGuide, type BackgroundPickGuide } from '@/components/photo/backgroundPickGuide';
+import { createPhotoFramePanel, type PhotoFramePanel } from '@/components/photo/photoFramePanel';
 import { isPhotoMode, modeState } from '@/core/mode';
 import {
   clearBackground,
@@ -18,10 +19,12 @@ import {
   replaceBackgroundPhoto,
   setFramingPhoto,
   setMasking,
+  setPhotoView,
   setScaling,
   startAnalysis,
   type BackgroundStatus,
 } from '@/core/photoState';
+import { DEFAULT_PHOTO_VIEW, scaleToSlider, sliderToScale, type PhotoView } from '@/core/photoView';
 import { pickImage } from '@/platform/picker';
 
 /** 背景を選ぶ案内に何を命じるか */
@@ -75,6 +78,8 @@ export interface EditorScreen {
   pickBackgroundPhoto(): Promise<void>;
   /** 全画面になった・やめたことを伝える（全画面のボタンは main.ts にある） */
   setFullscreen(isFullscreen: boolean): void;
+  /** 拡大・縮小の画面。下のパネル（main.ts の中の bottomSheet）が作っているので、そちらへ渡して置いてもらう */
+  framePanel: HTMLElement;
 }
 
 export function createEditorScreen({ viewport }: EditorScreenOptions): EditorScreen {
@@ -107,8 +112,11 @@ export function createEditorScreen({ viewport }: EditorScreenOptions): EditorScr
   let isFullscreen = false;
   const showMenuForBackground = connectMenu(menu, () => isFullscreen);
 
+  const framePanel = createFramingScreen();
+
   return {
     pickBackgroundPhoto,
+    framePanel: framePanel.element,
     setFullscreen: (full) => {
       isFullscreen = full;
       showMenuForBackground();
@@ -166,4 +174,45 @@ function connectMenu(menu: BackgroundEditMenu, isFullscreen: () => boolean): () 
   photoState.subscribe(showMenuForBackground);
   modeState.subscribe(showMenuForBackground);
   return showMenuForBackground;
+}
+
+/**
+ * 拡大・縮小の画面を作り、状態につなぐ。
+ *
+ * 入った瞬間の見え方を控えておき、「‹ 戻る」でそこへ戻す。「保存」は今の見え方のまま出る。
+ * 出ている間は、見え方が変わるたびに（2 本指で寄ったときも）バーを今の倍率の位置に合わせる
+ */
+function createFramingScreen(): PhotoFramePanel {
+  /** 入ったときの見え方。出ている間だけ持つ */
+  let entered: PhotoView | null = null;
+
+  const panel = createPhotoFramePanel({
+    onBack: () => {
+      if (entered) setPhotoView(entered);
+      setFramingPhoto(false);
+    },
+    onDone: () => setFramingPhoto(false),
+    onReset: () => setPhotoView({ ...DEFAULT_PHOTO_VIEW }),
+    // 見ている場所の中心はそのままで、倍率だけを変える
+    onSliderInput: (position) => setPhotoView({ ...photoState.get().view, scale: sliderToScale(position) }),
+    oneScalePosition: () => scaleToSlider(1),
+  });
+
+  /** 前回の出す・隠すの指示。背景と関係ない値の変化でも知らせが来るので、同じなら命じ直さない */
+  let lastShown: boolean | null = null;
+
+  function showFramingForBackground(): void {
+    const { isFramingPhoto, view } = photoState.get();
+    if (isFramingPhoto !== lastShown) {
+      lastShown = isFramingPhoto;
+      entered = isFramingPhoto ? { ...view } : null;
+      if (isFramingPhoto) panel.show();
+      else panel.hide();
+    }
+    if (isFramingPhoto) panel.setSliderPosition(scaleToSlider(view.scale));
+  }
+
+  showFramingForBackground();
+  photoState.subscribe(showFramingForBackground);
+  return panel;
 }

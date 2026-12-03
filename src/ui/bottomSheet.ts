@@ -21,7 +21,7 @@ import { createProductLink } from '@/ui/productLink';
 import { createPhotoPanel, isAdjustingPhoto } from '@/ui/photoPanel';
 import { createInteriorPanel } from '@/ui/interiorPanel';
 import { createIcon } from '@/ui/icons';
-import { createSliderRow } from '@/ui/sliderRow';
+import { createSliderRow } from '@/components/common/sliderRow';
 import { createStepperRow } from '@/ui/stepperRow';
 import { activeScene, isPhotoMode, modeState } from '@/core/mode';
 import { appState } from '@/core/appState';
@@ -119,7 +119,7 @@ const TILE_MIN = 52;
 
 const ROOM_TABS: TabId[] = ['interior', 'manage'];
 /**
- * 写真は操作だけ（タブが 1 つなので、タブの帯ごと出さない）。背景の操作は写真の右上の［⋯］（components/backgroundEditMenu.ts）。
+ * 写真は操作だけ（タブが 1 つなので、タブの帯ごと出さない）。背景の操作は写真の右上の［⋯］（components/photo/backgroundEditMenu.ts）。
  * 拡大・縮小などの画面に入っている間だけ、操作の代わりにその画面を出す（ui/photoPanel.ts）
  */
 const PHOTO_TABS: TabId[] = ['manage'];
@@ -148,9 +148,11 @@ export interface BottomSheet {
 export interface BottomSheetOptions {
   /** 家具のページをタブから開いたときの帯（背景・部屋・＋）の処理。main.ts */
   nav: NavFooterHandlers;
+  /** 写真モードの拡大・縮小の画面。編集画面（screens/editorScreen.ts）が作る */
+  photoFramePanel: HTMLElement;
 }
 
-export function createBottomSheet(container: HTMLElement, { nav }: BottomSheetOptions): BottomSheet {
+export function createBottomSheet(container: HTMLElement, { nav, photoFramePanel }: BottomSheetOptions): BottomSheet {
   // 起動時のタブは、起動時のモードの最初のタブ（写真モードなら「背景」）
   let activeTab: TabId = (isPhotoMode() ? PHOTO_TABS : ROOM_TABS)[0];
 
@@ -205,7 +207,7 @@ export function createBottomSheet(container: HTMLElement, { nav }: BottomSheetOp
     modelPanel.showHome();
     modelPanel.setPlacing(true);
   }
-  const photoPanel = createPhotoPanel();
+  const photoPanel = createPhotoPanel({ framePanel: photoFramePanel });
   const interiorPanel = createInteriorPanel();
 
   function visibleTabs(): TabId[] {
