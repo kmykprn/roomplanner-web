@@ -29,6 +29,8 @@ const LINE = { a: { x: 0.25, y: 0.5 }, b: { x: 0.75, y: 0.5 }, length: null };
 const END_A = { x: 100, y: 150 };
 
 let canvas: HTMLCanvasElement;
+/** 端を動かしている間の知らせ（拡大鏡のため） */
+let onDrag: Mock;
 
 function send(type: string, pointerId: number, at: { x: number; y: number }, isPrimary = true): void {
   canvas.dispatchEvent(new PointerEvent(type, { pointerId, isPrimary, clientX: at.x, clientY: at.y, bubbles: true, pointerType: 'touch' }));
@@ -49,7 +51,8 @@ beforeEach(() => {
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: WIDTH, height: HEIGHT, right: WIDTH, bottom: HEIGHT, x: 0, y: 0, toJSON: () => ({}) });
   canvas.setPointerCapture = vi.fn();
   document.body.append(canvas);
-  createScaleLineDrag(canvas, () => true);
+  onDrag = vi.fn();
+  createScaleLineDrag(canvas, () => true, { onDrag });
 });
 
 afterEach(() => {
@@ -139,5 +142,37 @@ describe('知らせが欠けたとき（iPhone の Safari）', () => {
     send('pointerdown', 2, END_A);
     send('pointermove', 2, { x: 80, y: 120 });
     expect(movedEndA()).toEqual({ x: 0.2, y: 0.4 });
+  });
+});
+
+describe('端を動かしている間の知らせ（拡大鏡のため）', () => {
+  it('端を掴んだ瞬間に、端の位置・もう一方の端・指の位置を知らせる', () => {
+    send('pointerdown', 1, { x: 104, y: 152 });
+    expect(onDrag).toHaveBeenLastCalledWith({ end: LINE.a, other: LINE.b, finger: { x: 104, y: 152 } });
+  });
+
+  it('動かすたびに、動いたあとの端の位置と指の位置を知らせる', () => {
+    send('pointerdown', 1, END_A);
+    send('pointermove', 1, { x: 80, y: 120 });
+    expect(onDrag).toHaveBeenLastCalledWith({ end: { x: 0.2, y: 0.4 }, other: LINE.b, finger: { x: 80, y: 120 } });
+  });
+
+  it('指を離すと、終わったこと（null）を知らせる', () => {
+    send('pointerdown', 1, END_A);
+    send('pointerup', 1, END_A);
+    expect(onDrag).toHaveBeenLastCalledWith(null);
+  });
+
+  it('2 本目の指が触れて端を離したときも、終わったことを知らせる', () => {
+    send('pointerdown', 1, END_A);
+    send('pointerdown', 2, { x: 300, y: 50 }, false);
+    expect(onDrag).toHaveBeenLastCalledWith(null);
+  });
+
+  it('端を掴んでいないときは知らせない', () => {
+    send('pointerdown', 1, { x: 200, y: 60 });
+    send('pointermove', 1, { x: 210, y: 70 });
+    send('pointerup', 1, { x: 210, y: 70 });
+    expect(onDrag).not.toHaveBeenCalled();
   });
 });

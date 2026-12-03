@@ -2616,6 +2616,19 @@ body {
   bottom: calc(16px + env(safe-area-inset-bottom));
 }
 
+/* 線の端を動かす間の拡大鏡（components/photo/scaleLoupe.ts）。指の操作は通す */
+.scale-loupe {
+  position: absolute;
+  z-index: 5;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.scale-loupe[hidden] {
+  display: none;
+}
+
 /* 計測した線の表示ボタン。全画面のボタンの左に、同じ形で並べる。線を出している間は地をメインカラーにする */
 .view-lines {
   position: absolute;

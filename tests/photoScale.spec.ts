@@ -224,3 +224,39 @@ test('長さを入れて保存すると写真の右下に線の表示ボタン�
   await page.getByRole('button', { name: '計測した線を隠す' }).click();
   await expect.poll(() => overlayPixels(page)).toBe(0);
 });
+
+test('線の端を押してなぞる間だけ、指の上に拡大鏡が出て、端のまわりの写真を描く。指を離すと消える', async ({ page }) => {
+  await openWithPhoto(page);
+  await enterScale(page);
+  const [line] = (await stateOf(page)).scaleLines;
+  const end = await page.evaluate(async (point) => {
+    const { photoState } = await import('/src/core/photoState.ts');
+    const { screenPointOf } = await import('/src/core/photoView.ts');
+    return screenPointOf(photoState.get().view, point);
+  }, line.a);
+  const box = (await page.locator('.viewport canvas').first().boundingBox())!;
+  const x = box.x + end.u * box.width;
+  const y = box.y + end.v * box.height;
+  const loupe = page.locator('.scale-loupe');
+  await expect(loupe).toBeHidden();
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 10, y - 5);
+  await expect(loupe).toBeVisible();
+  // 指の真上に出す（指で隠れないように）
+  const loupeBox = (await loupe.boundingBox())!;
+  expect(loupeBox.y + loupeBox.height).toBeLessThan(y - 5);
+  expect(Math.abs(loupeBox.x + loupeBox.width / 2 - (x + 10))).toBeLessThan(4);
+  const drawn = await loupe.evaluate((canvas: HTMLCanvasElement) => {
+    const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    let count = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 0) count += 1;
+    return count / (canvas.width * canvas.height);
+  });
+  // 丸の中（全体の約 78%）を描いている
+  expect(drawn).toBeGreaterThan(0.7);
+
+  await page.mouse.up();
+  await expect(loupe).toBeHidden();
+});
