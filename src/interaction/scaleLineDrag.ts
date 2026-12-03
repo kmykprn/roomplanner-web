@@ -5,6 +5,12 @@
  * いちばん近い端を掴み、その線を選ぶ。2 本目の指が来たら離し、
  * 写真に寄る操作（interaction/photoZoom.ts）に譲る。位置は写真の座標で持つので、
  * 寄っていても同じように動かせる。
+ *
+ * **「1 本目の指（isPrimary）」と「離した」の知らせには頼らない。** iPhone の Safari では、
+ * 2 本目の指も 1 本目と報告されたり、タップのすぐあとの指の知らせが欠けたりする（WebKit の不具合）。
+ * 前はそのせいで、線をタップしたあとに 2 本指で触ると、端が別の指の位置へ飛んでいた。
+ * そこで、端を掴んだ指を番号（pointerId）で覚えてその指でしか動かさず、
+ * 触れている指を自分で数えて、ほかの指があるときは掴まない・掴んでいたら離す。
  */
 
 import { photoState, selectScaleLine, updateScaleLine } from '@/core/photoState';
@@ -13,10 +19,18 @@ import { endsOnScreen } from '@/components/photo/scaleLineOverlay';
 
 /** 端からこれだけ離れて押しても掴める（CSS px）。端の印は小さいが、指先は大きいので広く取る */
 const GRAB_DISTANCE = 32;
+/**
+ * 触れている指のうち、これだけ（ms）何の知らせも無いものは、「離した」が届かなかったとみなして数えない。
+ * 数え続けると、ほかの指があることになって二度と端を掴めなくなるため。
+ * 2 本指の操作の途中でじっと置いた指を数え落とさないよう、短くしすぎない
+ */
+const STALE_POINTER_MS = 1000;
 
 export function createScaleLineDrag(canvas: HTMLElement, isActive: () => boolean): void {
-  /** 掴んでいる線と端。掴んでいなければ null */
-  let grabbed: { index: number; end: 'a' | 'b' } | null = null;
+  /** 掴んでいる指・線・端。掴んでいなければ null */
+  let grabbed: { pointerId: number; index: number; end: 'a' | 'b' } | null = null;
+  /** 触れている指と、最後に知らせが来た時刻 */
+  const touching = new Map<number, number>();
 
   function locate(event: PointerEvent): { x: number; y: number; u: number; v: number } {
     const rect = canvas.getBoundingClientRect();
@@ -25,12 +39,26 @@ export function createScaleLineDrag(canvas: HTMLElement, isActive: () => boolean
     return { x, y, u: x / rect.width, v: y / rect.height };
   }
 
+  /** この指のほかに、触れている指があるか（しばらく知らせの無い指は、離したものとみなして忘れる） */
+  function hasOtherPointer(pointerId: number): boolean {
+    const now = Date.now();
+    for (const [id, seen] of touching) {
+      if (now - seen > STALE_POINTER_MS) touching.delete(id);
+    }
+    return [...touching.keys()].some((id) => id !== pointerId);
+  }
+
   canvas.addEventListener('pointerdown', (event) => {
+    touching.set(event.pointerId, Date.now());
     if (!isActive()) return;
-    if (!event.isPrimary) {
+    // ほかの指が触れたら、掴んでいた端を離す（2 本指は写真に寄る操作）。
+    // 掴んだ指の「離した」が届いていなかったときも、ここで離れる
+    if (grabbed && grabbed.pointerId !== event.pointerId) {
       grabbed = null;
       return;
     }
+    if (hasOtherPointer(event.pointerId)) return;
+
     const { scaleLines, selectedScaleLine, view } = photoState.get();
     const rect = canvas.getBoundingClientRect();
     const at = locate(event);
@@ -44,24 +72,36 @@ export function createScaleLineDrag(canvas: HTMLElement, isActive: () => boolean
       }
     }
     if (nearest && nearest.distance <= GRAB_DISTANCE) {
-      grabbed = { index: nearest.index, end: nearest.end };
+      grabbed = { pointerId: event.pointerId, index: nearest.index, end: nearest.end };
       selectScaleLine(nearest.index);
       canvas.setPointerCapture(event.pointerId);
     }
   });
 
   canvas.addEventListener('pointermove', (event) => {
-    if (!grabbed || !event.isPrimary || !isActive()) return;
+    if (touching.has(event.pointerId)) touching.set(event.pointerId, Date.now());
+    // 端を掴んだ指の動きだけを使う。「1 本目の指」と報告されても、ほかの指では動かさない
+    if (!grabbed || event.pointerId !== grabbed.pointerId || !isActive()) return;
+    if (hasOtherPointer(event.pointerId)) {
+      grabbed = null;
+      return;
+    }
     const at = locate(event);
     const point = photoPointAt(photoState.get().view, { u: at.u, v: at.v });
     // 写真の外には出さない。出すと端が掴めなくなる
     updateScaleLine(grabbed.index, { [grabbed.end]: { x: clamp01(point.x), y: clamp01(point.y) } });
   });
 
+  // キャンバスの外で離した指も数えから外すよう、画面全体で受ける
   for (const type of ['pointerup', 'pointercancel'] as const) {
-    canvas.addEventListener(type, () => {
-      grabbed = null;
-    });
+    window.addEventListener(
+      type,
+      (event) => {
+        touching.delete(event.pointerId);
+        if (grabbed?.pointerId === event.pointerId) grabbed = null;
+      },
+      true
+    );
   }
 }
 
