@@ -3,7 +3,7 @@
  *
  *   背景の画像を変更                  … 画像を選び直す
  *   拡大・縮小                        … components/photo/photoFramePanel.ts（下のパネルに出す。ui/photoPanel.ts）
- *   寸法                              … components/photo/photoScalePanel.ts
+ *   計測                              … components/photo/photoScalePanel.ts
  *   家具を隠す範囲                    … ui/maskPanel.ts
  *   背景の画像を外す                  … 赤い文字（取り消せない）
  *
@@ -24,7 +24,7 @@ export interface BackgroundEditMenuHandlers {
   onChangeBackground: () => void;
   /** 拡大・縮小 */
   onFrame: () => void;
-  /** 寸法 */
+  /** 計測 */
   onScale: () => void;
   /** 家具を隠す範囲 */
   onMask: () => void;
@@ -57,7 +57,7 @@ export function createBackgroundEditMenu(handlers: BackgroundEditMenuHandlers): 
     [
       { icon: 'image', label: '背景の画像を変更', run: handlers.onChangeBackground },
       { icon: 'frame', label: '拡大・縮小', run: handlers.onFrame },
-      { icon: 'ruler', label: '寸法', run: handlers.onScale },
+      { icon: 'ruler', label: '計測', run: handlers.onScale },
       { icon: 'layers', label: '家具を隠す範囲', run: handlers.onMask },
       { icon: 'trash', label: '背景の画像を外す', run: handlers.onRemoveBackground, danger: true },
     ],

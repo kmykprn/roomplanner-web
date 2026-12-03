@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { enterEditor } from './helpers';
 
 /**
- * 写真モードの「寸法」（docs/requirements/photo-mode-scale.md）。
+ * 写真モードの「計測」（docs/requirements/photo-mode-scale.md）。
  *
  * 出し分け・行の中身・「戻る」で入ったときの線に戻すこと・長さの欄の換算は単体テストで確かめる（tests/unit/）。
  * ここでは、main.ts のつなぎ（線を写真の上に描く、家具を隠す、1 本指で線の端を動かす）と、
@@ -54,11 +54,11 @@ async function setAnalyzed(page: Page, depth: number): Promise<void> {
   }, depth);
 }
 
-/** ［⋯］から寸法の画面に入る */
+/** ［⋯］から計測の画面に入る */
 async function enterScale(page: Page): Promise<void> {
   await page.locator('.photo-menu__button').click();
-  await page.getByRole('dialog', { name: '背景の編集' }).getByRole('button', { name: '寸法' }).click();
-  await expect(page.locator('.sub:visible .edit__title')).toHaveText('寸法');
+  await page.getByRole('dialog', { name: '背景の編集' }).getByRole('button', { name: '計測' }).click();
+  await expect(page.locator('.sub:visible .edit__title')).toHaveText('計測');
 }
 
 const scaleScreen = (page: Page) => page.locator('.sub:visible');
@@ -99,7 +99,7 @@ async function furniturePixels(page: Page): Promise<number> {
   }, shot);
 }
 
-test('寸法の画面の間だけ、線を写真の上に描き、家具を隠す。「‹ 戻る」で家具が戻り、下のパネルは一覧に戻る', async ({ page }) => {
+test('計測の画面の間だけ、線を写真の上に描き、家具を隠す。「‹ 戻る」で家具が戻り、下のパネルは一覧に戻る', async ({ page }) => {
   await openWithPhoto(page);
   await placeFurniture(page);
   await expect.poll(() => furniturePixels(page)).toBeGreaterThan(200);
@@ -116,7 +116,7 @@ test('寸法の画面の間だけ、線を写真の上に描き、家具を隠�
   await expect.poll(() => furniturePixels(page)).toBeGreaterThan(200);
 });
 
-test('寸法の画面の間に寄っても、出ると入る前の見え方に戻る', async ({ page }) => {
+test('計測の画面の間に寄っても、出ると入る前の見え方に戻る', async ({ page }) => {
   await openWithPhoto(page);
   const before = (await stateOf(page)).view;
   await enterScale(page);
@@ -189,7 +189,38 @@ test('線の端の奥行きが分からないと、理由を出して画面を�
   await input.fill('120');
   await input.press('Tab');
   await scaleScreen(page).getByRole('button', { name: '保存' }).click();
-  await expect(scaleScreen(page).getByRole('status')).toHaveText(/線の端の奥行きが分からないため、室内の寸法を計算できませんでした。/);
-  await expect(scaleScreen(page).locator('.edit__title')).toHaveText('寸法');
+  await expect(scaleScreen(page).getByRole('status')).toHaveText(/線の端の奥行きが分からないため、計測できませんでした。/);
+  await expect(scaleScreen(page).locator('.edit__title')).toHaveText('計測');
   expect((await stateOf(page)).depthScale).toBeNull();
+});
+
+test('長さを入れて保存すると写真の右下に線の表示ボタンが出て、押すと通常の画面でも線と長さを描く。もう一度押すと消す', async ({ page }) => {
+  await openWithPhoto(page);
+  await placeFurniture(page);
+  await setAnalyzed(page, 3);
+  const toggle = page.getByRole('button', { name: '計測した線を表示' });
+  await expect(toggle).toHaveCount(0);
+
+  await enterScale(page);
+  const input = scaleScreen(page).getByRole('spinbutton', { name: '線1に合わせた物の長さ（cm）' });
+  await input.fill('120');
+  await input.press('Tab');
+  await scaleScreen(page).getByRole('button', { name: '保存' }).click();
+  await expect(scaleScreen(page)).toHaveCount(0);
+
+  // 最初は隠している
+  await expect(toggle).toBeVisible();
+  await expect.poll(() => overlayPixels(page)).toBe(0);
+  // 全画面のボタンの左に並ぶ
+  const [toggleBox, fullBox] = await Promise.all([toggle.boundingBox(), page.locator('.view-full').boundingBox()]);
+  expect(toggleBox!.x + toggleBox!.width).toBeLessThanOrEqual(fullBox!.x);
+  expect(Math.abs(toggleBox!.y - fullBox!.y)).toBeLessThan(2);
+
+  await toggle.click();
+  await expect.poll(() => overlayPixels(page)).toBeGreaterThan(100);
+  // 家具は隠さない
+  await expect.poll(() => furniturePixels(page)).toBeGreaterThan(200);
+
+  await page.getByRole('button', { name: '計測した線を隠す' }).click();
+  await expect.poll(() => overlayPixels(page)).toBe(0);
 });

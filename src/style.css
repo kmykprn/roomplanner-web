@@ -771,7 +771,7 @@ body {
   }
 }
 /* 見出しを出さないバー（説明の文が何のバーかを言っているとき） */
-/* 寸法: 線ごとの行（線の名前・長さの欄・削除）。選んでいる行は枠をメインカラーにする */
+/* 計測: 線ごとの行（線の名前・長さの欄・削除）。選んでいる行は枠をメインカラーにする */
 .scale-lines {
   display: grid;
   gap: 6px;
@@ -802,7 +802,7 @@ body {
 .scale-line__remove {
   margin-left: auto;
 }
-/* 寸法: 線の行と「＋ 線を追加」をまとめる枠 */
+/* 計測: 線の行と「＋ 線を追加」をまとめる枠 */
 .scale-group {
   display: grid;
   gap: 6px;
@@ -829,11 +829,7 @@ body {
   font-size: 13px;
   font-weight: 600;
 }
-.scale-add__hint {
-  color: #687076;
-  font-size: 11.5px;
-}
-/* 室内の寸法の計算の進み具合（1 行）。秒数の桁で横に揺れないよう、数字は等幅 */
+/* 計測の進み具合（1 行）。秒数の桁で横に揺れないよう、数字は等幅 */
 .measure-status {
   display: flex;
   align-items: baseline;
@@ -2617,6 +2613,40 @@ body {
 }
 #app.is-full .view-full {
   right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
+/* 計測した線の表示ボタン。全画面のボタンの左に、同じ形で並べる。線を出している間は地をメインカラーにする */
+.view-lines {
+  position: absolute;
+  right: 66px;
+  bottom: 12px;
+  z-index: 4;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--primary);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
+  display: grid;
+  place-items: center;
+  touch-action: manipulation;
+}
+.view-lines[hidden] {
+  display: none;
+}
+.view-lines[aria-pressed='true'] {
+  background: var(--primary);
+  color: #fff;
+}
+.view-lines .ic {
+  width: 22px;
+  height: 22px;
+}
+#app.is-full .view-lines {
+  right: 70px;
   bottom: calc(16px + env(safe-area-inset-bottom));
 }
 

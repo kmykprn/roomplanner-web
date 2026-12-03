@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPhotoScalePanel, type ScaleRows } from '@/components/photo/photoScalePanel';
 
 /**
- * 寸法の画面（components/photo/photoScalePanel.ts）。
+ * 計測の画面（components/photo/photoScalePanel.ts）。
  * 編集画面から言われたとおりに表示を変えるだけで、背景の状態も線も自分では見ない
  */
 
@@ -43,7 +43,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('寸法の画面の出し入れと中身', () => {
+describe('計測の画面の出し入れと中身', () => {
   it('作った直後は隠れている', () => {
     const { element } = setup();
     expect(element.hidden).toBe(true);
@@ -57,23 +57,16 @@ describe('寸法の画面の出し入れと中身', () => {
     expect(element.hidden).toBe(true);
   });
 
-  it('見出しが「寸法」で、目的の説明（小さく）と手順の説明が並ぶ', () => {
+  it('見出しは「計測」で、説明の文は出さない', () => {
     const { element } = setup();
-    expect(element.querySelector('.edit__title')!.textContent).toBe('寸法');
-    expect([...element.querySelectorAll('.sub__text.is-sub')].map((p) => p.textContent)).toEqual([
-      '部屋の寸法を設定すると、家具の大きさが部屋の寸法に合わせて調整されます。',
-      '誤差が出る場合があります。',
-    ]);
-    expect([...element.querySelectorAll('.sub__text:not(.is-sub)')].map((p) => p.textContent)).toEqual([
-      '画像の中で、実際の寸法がわかっているもの（例：床や壁）にオレンジの線を合わせ、長さを入力してください。',
-      '長さを入力したら、「保存」を押してください。',
-    ]);
+    expect(element.querySelector('.edit__title')!.textContent).toBe('計測');
+    expect(element.querySelectorAll('.sub__text')).toHaveLength(0);
   });
 
-  it('［＋ 線を追加］の下に、線を増やすと正確になることを添える', () => {
+  it('［＋ 線を追加］は文字だけで、下に添える一言は出さない', () => {
     const { addRow } = setup();
-    expect(addRow().querySelector('.scale-add__label')!.textContent).toBe('＋ 線を追加');
-    expect(addRow().querySelector('.scale-add__hint')!.textContent).toBe('線を増やすと、寸法の計算が正確になります。');
+    expect(addRow().textContent).toBe('＋ 線を追加');
+    expect(addRow().querySelector('.scale-add__hint')).toBeNull();
   });
 });
 
@@ -206,13 +199,13 @@ describe('計算の進み具合の 1 行', () => {
     expect(status().hidden).toBe(false);
     expect(status().classList.contains('is-error')).toBe(true);
     expect(status().querySelector('.measure-status__glyph')!.textContent).toBe('!');
-    expect(status().textContent).toContain('線の端の奥行きが分からないため、室内の寸法を計算できませんでした。');
+    expect(status().textContent).toContain('線の端の奥行きが分からないため、計測できませんでした。');
   });
 
   it('ほかの理由で計算できなかったときの文を出す', () => {
     const { panel, status } = setup();
     panel.showFailed('compute');
-    expect(status().textContent).toContain('室内の寸法を計算できませんでした。');
+    expect(status().textContent).toContain('計測できませんでした。');
     expect(status().textContent).not.toContain('線の端');
   });
 

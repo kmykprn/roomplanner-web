@@ -143,6 +143,11 @@ export interface PhotoState extends FurnitureSceneState {
   depthScale: FittedScale | null;
   /** 大きさを合わせている最中か。この間だけ線を出し、指の動きを線の端に使う */
   isScaling: boolean;
+  /**
+   * 家具を置く通常の画面でも、計測した線と長さを写真の上に出すか（写真の右下のボタンで切り替える）。
+   * 端末には残さない。開き直すと、また隠した状態から始まる
+   */
+  showsScaleLines: boolean;
   /** 表示する範囲を調整している最中か。この間は 1 本指で写真をずらす */
   isFramingPhoto: boolean;
 
@@ -181,6 +186,7 @@ export const photoState = createStore<PhotoState>({
   selectedScaleLine: 0,
   depthScale: null,
   isScaling: false,
+  showsScaleLines: false,
   isFramingPhoto: false,
   maskUrl: null,
   maskRegions: null,
@@ -411,6 +417,7 @@ export function resetPhotoState(): void {
     selectedScaleLine: 0,
     depthScale: null,
     isScaling: false,
+    showsScaleLines: false,
     isFramingPhoto: false,
     maskUrl: null,
     maskRegions: null,
@@ -499,6 +506,11 @@ export function setScaling(isScaling: boolean): void {
   const restored = viewBeforeScaling;
   viewBeforeScaling = null;
   photoState.set({ isScaling, ...(restored ? { view: restored } : {}) });
+}
+
+/** 通常の画面で、計測した線と長さを写真の上に出す・隠す */
+export function setScaleLinesShown(showsScaleLines: boolean): void {
+  if (photoState.get().showsScaleLines !== showsScaleLines) photoState.set({ showsScaleLines });
 }
 
 /**

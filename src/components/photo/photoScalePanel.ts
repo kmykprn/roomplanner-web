@@ -1,8 +1,9 @@
 /**
- * 「寸法」の画面。写真の右上の［⋯］（components/photo/backgroundEditMenu.ts）から入る。下のパネルに出す（ui/photoPanel.ts）。
+ * 「計測」の画面。写真の右上の［⋯］（components/photo/backgroundEditMenu.ts）から入る。下のパネルに出す（ui/photoPanel.ts）。
  *
  * 背景の画像の上にオレンジの線が出る（components/photo/scaleLineOverlay.ts。描くのは main.ts）。利用者はその両端を、
  * 長さの分かる物に合わせ、実際の長さを cm で入れる。線は最大 5 本まで足せ、増やすほど正確になる。
+ * 説明の文は出さない（長すぎて写真が見える範囲を狭めていたため）。
  * 「保存」を押すと、写真の奥行きを線の長さに合わせる。写真の解析がまだなら、終わるまで進み具合の 1 行を出す。
  *
  *   ✻ 写真を解析しています… 12秒
@@ -16,23 +17,12 @@
  */
 
 import { LENGTH_LIMITS_CM } from '@/core/scaleLine';
-import { createSentences, createSubScreen } from '@/components/common/subScreen';
-
-/** この画面の目的。見出しのすぐ下に小さく出す */
-const PURPOSE = [
-  '部屋の寸法を設定すると、家具の大きさが部屋の寸法に合わせて調整されます。',
-  '誤差が出る場合があります。',
-];
-const STEPS = [
-  '画像の中で、実際の寸法がわかっているもの（例：床や壁）にオレンジの線を合わせ、長さを入力してください。',
-  '長さを入力したら、「保存」を押してください。',
-];
-const ADD_HINT = '線を増やすと、寸法の計算が正確になります。';
+import { createSubScreen } from '@/components/common/subScreen';
 
 /** 計算できなかった理由ごとの文 */
 const FAILED_MESSAGES = {
-  lines: '線の端の奥行きが分からないため、室内の寸法を計算できませんでした。',
-  compute: '室内の寸法を計算できませんでした。',
+  lines: '線の端の奥行きが分からないため、計測できませんでした。',
+  compute: '計測できませんでした。',
 } as const;
 
 /** 計算中の先頭の記号 */
@@ -128,7 +118,7 @@ function createLineRow(index: number, handlers: PhotoScalePanelHandlers): LineRo
   return { element, name, input, remove };
 }
 
-/** 線の枠のいちばん下の「＋ 線を追加」。その下に、増やすと正確になることを添える */
+/** 線の枠のいちばん下の「＋ 線を追加」 */
 function createAddRow(onAddLine: () => void): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
@@ -136,10 +126,7 @@ function createAddRow(onAddLine: () => void): HTMLButtonElement {
   const label = document.createElement('span');
   label.className = 'scale-add__label';
   label.textContent = '＋ 線を追加';
-  const hint = document.createElement('span');
-  hint.className = 'scale-add__hint';
-  hint.textContent = ADD_HINT;
-  button.append(label, hint);
+  button.append(label);
   button.addEventListener('click', onAddLine);
   return button;
 }
@@ -200,7 +187,7 @@ function createStatusLine() {
 
 /** 作った直後は隠れている。出すかどうか・何を出すかは作った側が命じる */
 export function createPhotoScalePanel(handlers: PhotoScalePanelHandlers): PhotoScalePanel {
-  const screen = createSubScreen({ title: '寸法', onBack: handlers.onBack, onDone: handlers.onDone });
+  const screen = createSubScreen({ title: '計測', onBack: handlers.onBack, onDone: handlers.onDone });
 
   // 線の行と「＋ 線を追加」を 1 つの枠にまとめる
   const group = document.createElement('div');
@@ -213,7 +200,7 @@ export function createPhotoScalePanel(handlers: PhotoScalePanelHandlers): PhotoS
 
   const status = createStatusLine();
 
-  screen.body.append(createSentences(PURPOSE, 'sub__text is-sub'), createSentences(STEPS), group, status.element);
+  screen.body.append(group, status.element);
   screen.element.hidden = true;
 
   function setLines({ lengths, selected, canAdd, canRemove }: ScaleRows): void {
