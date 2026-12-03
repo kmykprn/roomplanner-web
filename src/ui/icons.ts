@@ -11,7 +11,7 @@
  */
 
 export type IconName =
-  | 'trash' | 'check' | 'plus' | 'minus' | 'camera' | 'link' | 'cube' | 'frame' | 'ruler' | 'layers' | 'pencil' | 'checkbox' | 'more' | 'image'
+  | 'trash' | 'check' | 'plus' | 'minus' | 'camera' | 'link' | 'cube' | 'frame' | 'pencil' | 'checkbox' | 'more' | 'image'
   | 'chevron-left' | 'copy' | 'grid' | 'chair' | 'arrow-left' | 'expand' | 'shrink';
 
 /** 24px グリッド。線は 1.9px、端と角は丸（CSS の .ic で指定） */
@@ -28,9 +28,7 @@ const PATHS: Record<IconName, string[]> = {
   // 表示範囲: 四隅の括弧（切り取る枠）
   frame: ['M4 9V5h4', 'M16 5h4v4', 'M20 15v4h-4', 'M8 19H4v-4'],
   // 大きさ: 定規
-  ruler: ['M3 9h18v6H3z', 'M7 9v3M11 9v2M15 9v3M19 9v2'],
   // 手前に表示する範囲: 重なった 2 枚（手前の 1 枚）
-  layers: ['M4 5h10v10H4z', 'M10 9h10v10H10z'],
   // 編集: 鉛筆
   pencil: ['M4 20h4L19 9l-4-4L4 16z'],
   // 背景の編集の［⋯］: 横に並んだ 3 つの点（小さな丸）

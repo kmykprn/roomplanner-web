@@ -1,12 +1,15 @@
 /**
- * 写真モードの背景写真と、隠す場所のマスクと、奥行きと、一覧に出すアイコンを端末に残す。
+ * 写真モードの背景写真と、奥行きと、一覧に出すアイコンを端末に残す。
  *
- * 写真は表示用に縮めた1枚（長辺 1600px、数百KB）、マスクは塗った形の PNG、
- * 奥行きは室内の寸法の計算で出した地図（560×420 の数値、約 1MB）、アイコンは画面の縮小（数十KB）。
+ * 写真は表示用に縮めた1枚（長辺 1600px、数百KB）、
+ * 奥行きは写真の解析で出した地図（560×420 の数値、約 1MB）、アイコンは画面の縮小（数十KB）。
+ *
+ * **mask は、もう書き込まない。** 前の版の「家具を隠す範囲」の塗った形（PNG）が端末に残っていることがあるので、
+ * 背景を消すとき（deleteBackgroundData）と前の版からの移し替えでだけ扱う。
  * localStorage には大きすぎるので IndexedDB に置く（生成のプレビューと同じ作り）。
  *
  * **保存した背景ごとに別に持つ。** 鍵は「背景の id/種類」（例: `a1b2/photo`）。
- * いま開いている背景の id は core/sceneLibrary.ts が setBackgroundScope で入れ、写真・マスク・奥行きの読み書きはその id の下で行う。
+ * いま開いている背景の id は core/sceneLibrary.ts が setBackgroundScope で入れ、写真・奥行きの読み書きはその id の下で行う。
  * アイコンは一覧が全部の背景のぶんを読むので、id を渡す。
  * 保存した背景を持つ前の版は、固定の鍵（current / mask / depth）に 1 つだけ置いていた。最初の起動で id の下に移す（adoptLegacyBackground）
  */
@@ -64,9 +67,6 @@ export const saveBackground = (blob: Blob): Promise<void> => write(keyOf('photo'
 export const readBackground = (): Promise<Blob | null> => read(keyOf('photo'));
 export const deleteBackground = (): Promise<void> => remove(keyOf('photo'));
 
-export const saveMask = (blob: Blob): Promise<void> => write(keyOf('mask'), blob);
-export const readMask = (): Promise<Blob | null> => read(keyOf('mask'));
-export const deleteMask = (): Promise<void> => remove(keyOf('mask'));
 
 export const saveDepth = (depthMap: DepthMap): Promise<void> => write(keyOf('depth'), depthMap);
 export const readDepth = async (): Promise<DepthMap | null> => {
@@ -83,12 +83,12 @@ export const deleteDepth = (): Promise<void> => remove(keyOf('depth'));
 export const saveThumbnail = (id: string, blob: Blob): Promise<void> => write(keyOf('thumb', id), blob);
 export const readThumbnail = (id: string): Promise<Blob | null> => read(keyOf('thumb', id));
 
-/** ある id のものを全部（写真・マスク・奥行き・アイコン）別の id に写す。複製するとき */
+/** ある id のもの（写真・奥行き・アイコン）を別の id に写す。複製するとき */
 export async function copyBackgroundData(from: string, to: string): Promise<void> {
   const database = await openDatabase();
   const transaction = database.transaction(STORE_NAME, 'readwrite');
   const store = transaction.objectStore(STORE_NAME);
-  for (const item of ['photo', 'mask', 'depth', 'thumb'] as const) {
+  for (const item of ['photo', 'depth', 'thumb'] as const) {
     const value = await requestResult<unknown>(store.get(keyOf(item, from)));
     if (value !== undefined) store.put(value, keyOf(item, to));
   }
@@ -96,7 +96,7 @@ export async function copyBackgroundData(from: string, to: string): Promise<void
   database.close();
 }
 
-/** ある id のものを全部消す。削除するとき */
+/** ある id のものを全部消す。削除するとき（前の版のマスクが残っていれば、それも消す） */
 export async function deleteBackgroundData(id: string): Promise<void> {
   const database = await openDatabase();
   const transaction = database.transaction(STORE_NAME, 'readwrite');

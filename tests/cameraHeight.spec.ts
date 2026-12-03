@@ -40,10 +40,10 @@ test('平らな床の奥行きから、撮った高さを見積もる', async ({
 });
 
 /**
- * 写真を選ぶと、拡大・縮小の画面が開く。「保存」を押したら閉じて、寸法の画面は開かない
- * （寸法を合わせなくても、撮った高さを見積もるので家具の大きさはほぼ合う）
+ * 写真を選ぶと、拡大・縮小の画面が開く。「保存」を押したら閉じる
+ * （その間に撮った高さを見積もるので、家具の大きさはほぼ合う）
  */
-test('写真を選んで拡大・縮小を保存しても、寸法の画面は開かない', async ({ page }) => {
+test('写真を選ぶと拡大・縮小の画面が開き、「保存」で閉じる', async ({ page }) => {
   await page.goto('/');
   await page.locator('.sheet').first().waitFor();
   await enterEditor(page);
@@ -63,11 +63,10 @@ test('写真を選んで拡大・縮小を保存しても、寸法の画面は�
   const state = () =>
     page.evaluate(async () => {
       const { photoState } = await import('/src/core/photoState.ts');
-      const { isFramingPhoto, isScaling } = photoState.get();
-      return { isFramingPhoto, isScaling };
+      return photoState.get().isFramingPhoto;
     });
-  await expect.poll(state).toEqual({ isFramingPhoto: true, isScaling: false });
+  await expect.poll(state).toBe(true);
   // 見えている拡大・縮小の画面の「保存」を押す
   await page.locator('.sub:not([hidden]) button', { hasText: '保存' }).click();
-  await expect.poll(state).toEqual({ isFramingPhoto: false, isScaling: false });
+  await expect.poll(state).toBe(false);
 });

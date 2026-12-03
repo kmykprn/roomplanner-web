@@ -147,8 +147,6 @@ export function createLiftHandle(options: LiftHandleOptions): void {
     drag.scene.update(item.id, {
       position,
       ...resized,
-      // 置いた直後に手前に描いていた家具も、動かしたら奥行きで隠す判断に戻す
-      inFront: undefined,
     });
   });
 

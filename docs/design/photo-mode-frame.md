@@ -21,7 +21,7 @@ components/
 ```
 
 - `components/ui/` という名前は使わない（今ある `src/ui/` と紛らわしい）
-- このあと寸法・家具を隠す範囲の部品は `components/photo/`、家具のページの部品は `components/furniture/` に置く
+- 写真モードのほかの部品は `components/photo/`、家具のページの部品は `components/furniture/` に置く（寸法・家具を隠す範囲は 2026-12-03 に外した）
 - 移すだけのファイルは中身を変えない。読み込み先と、テスト（`tests/unit/`）の読み込み先を書き換える
 
 ## ファイル構造
@@ -83,7 +83,7 @@ src/
 
 ### ui/photoPanel.ts・ui/bottomSheet.ts・main.ts
 
-- `photoPanel` は拡大・縮小の画面を自分で作らず、作るときに受け取って並べる（寸法と家具を隠す範囲は今のまま自分で作る）
+- `photoPanel` は拡大・縮小の画面を自分で作らず、作るときに受け取って並べる（設計した時点では寸法と家具を隠す範囲を自分で作っていた。2026-12-03 に外した）
 - `bottomSheet` は受け取った画面を `photoPanel` へ渡すだけ
 - `main.ts` は、編集画面の `framePanel` を `bottomSheet` に渡す
 

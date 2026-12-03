@@ -129,13 +129,6 @@ export function photoPointAt(view: PhotoView, point: ScreenPoint): PhotoPoint {
   return { x: x + point.u * width, y: y + point.v * height };
 }
 
-/** 写真のこの点が、画面のどこに写っているか。photoPointAt の逆 */
-export function screenPointOf(view: PhotoView, point: PhotoPoint): ScreenPoint {
-  const { x, y } = viewOrigin(view);
-  const { width, height } = visibleSize(view);
-  return { u: (point.x - x) / width, v: (point.y - y) / height };
-}
-
 /**
  * 写真のこの点が画面のこの位置に来るような、見ている場所を出す。
  *

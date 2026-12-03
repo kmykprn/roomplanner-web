@@ -19,8 +19,6 @@ import type { RoomSize } from '@/config/room';
 import type { Interior } from '@/core/appState';
 import { createLighting } from '@/scene/lighting';
 import { createPhotoShadow, groundsOf } from '@/scene/photoShadow';
-import { createDepthOccluder, type FrontBox } from '@/scene/depthOccluder';
-import { isBillboard } from '@/config/furniture';
 import { createFurnitureLayer } from '@/scene/furniture';
 import { learnShape } from '@/core/furnitureHeight';
 import { createCameraControls } from '@/interaction/cameraControls';
@@ -28,12 +26,8 @@ import { createWallVisibility } from '@/interaction/wallVisibility';
 import { createFurnitureDrag } from '@/interaction/furnitureDrag';
 import { applyPhotoCamera, floorPointOnScreen, screenHeightShare } from '@/interaction/photoCamera';
 import { createPhotoZoom } from '@/interaction/photoZoom';
-import { createScaleLineDrag } from '@/interaction/scaleLineDrag';
 import { createPhotoPan } from '@/interaction/photoPan';
 import { createLiftHandle } from '@/interaction/liftHandle';
-import { drawScaleLines } from '@/ui/scaleLineOverlay';
-import { photoPointAt, type PhotoPoint } from '@/core/photoView';
-import { createMaskPaint } from '@/interaction/maskPaint';
 import { createBottomSheet } from '@/ui/bottomSheet';
 import { createSceneHeader } from '@/ui/sceneHeader';
 import { createScenePage } from '@/ui/scenePage';
@@ -41,9 +35,7 @@ import { createEditorScreen } from '@/screens/editorScreen';
 import { createFullscreenButton } from '@/ui/fullscreenButton';
 import { appState, roomScene } from '@/core/appState';
 import {
-  depthPointAt,
   photoCameraHeight,
-  occluderSource,
   photoState,
   photoScene,
   setLensSource,
@@ -120,17 +112,13 @@ const roomFurniture = createFurnitureLayer({ onMeasured: (id, bounds) => learnSh
 const photoFurniture = createFurnitureLayer({ onMeasured: (id, bounds) => learnShape(photoScene, id, bounds) });
 // 写真の上に落ちる影。写真モードのときだけ出す
 const photoShadow = createPhotoShadow();
-// 写真の中で家具より手前にある物の、見えない面。写真モードのときだけ出す
-const depthOccluder = createDepthOccluder();
 const lighting = createLighting(room);
 viewer.scene.add(
   roomObjects.group,
   lighting.group,
   roomFurniture.group,
   photoFurniture.group,
-  photoShadow.group,
-  depthOccluder.group,
-  depthOccluder.frontGroup
+  photoShadow.group
 );
 
 // --- 操作を繋ぐ ---
@@ -141,12 +129,12 @@ const furnitureDrag = createFurnitureDrag(
   // 掴んだ時点のモードで対象を決める
   () =>
     isPhotoMode()
-      ? // 写真モードでは、寸法を計算する前も後も、足元の高さの水平な面を滑らせる。高さを変えるのは ↕ の取っ手だけ
+      ? // 写真モードでは、足元の高さの水平な面を滑らせる。高さを変えるのは ↕ の取っ手だけ
         { scene: photoScene, layer: photoFurniture, surface: 'level' }
       : { scene: roomScene, layer: roomFurniture, surface: 'floor' },
   cameraControls,
-  // 隠す場所を塗っている間と床を合わせている間は、1 本指の動きをそちらへ渡す。全画面の間は家具を動かさない
-  () => !photoState.get().isMasking && !photoState.get().isScaling && !photoState.get().isFramingPhoto && !fullscreen.isFullscreen()
+  // 拡大・縮小の画面の間は、1 本指の動きを写真をずらすほうへ渡す。全画面の間は家具を動かさない
+  () => !photoState.get().isFramingPhoto && !fullscreen.isFullscreen()
 );
 
 // 選んだ家具の真上のつまみ（上下の三角）。ドラッグすると家具がその場で上下に動く。家具そのものを動かしている間は隠す
@@ -157,28 +145,20 @@ createLiftHandle({
   scene: () => (isPhotoMode() ? photoScene : roomScene),
   isEnabled: () =>
     !furnitureDrag.isMoving() &&
-    !photoState.get().isMasking &&
-    !photoState.get().isScaling &&
     !photoState.get().isFramingPhoto &&
     !fullscreen.isFullscreen(),
-  // 部屋は床より下へは行かない。写真には床の面が無い（奥行きで置いた家具の足元は 0 とは限らない）
+  // 部屋は床より下へは行かない。写真では、置いた家具の足元の高さは 0 とは限らない（上下に動かせる）
   lowest: () => (isPhotoMode() ? -Infinity : 0),
   // 写真では、上下に動かしても写る大きさを変えない
   keepsApparentSize: () => isPhotoMode(),
   onFrame: (callback) => viewer.onFrame(callback),
 });
 
-// 大きさを合わせる。合わせている姿のときだけ効く。線の両端を動かす
-createScaleLineDrag(viewer.canvas, () => isPhotoMode() && photoState.get().isScaling);
 // 表示する範囲を調整している間は、1 本指で写真をずらす
 createPhotoPan(viewer.canvas, () => isPhotoMode() && photoState.get().isFramingPhoto);
 
-// 隠す場所を塗る。「隠す」タブを開いている間だけ効く
-createMaskPaint(viewer.canvas);
-
 // 写真に寄る操作。2本指のときだけ動くので、家具のドラッグとは取り合わない。
 // 写真がまだ無いうちは効かせない（寄る相手が無いのに3Dだけ拡大されると訳が分からない）
-// 寸法の画面でも効かせる（線の端を細かく合わせるため）。画面を出ると入る前の見え方に戻る（photoState の setScaling）
 createPhotoZoom(
   viewer.canvas,
   () => isPhotoMode() && photoState.get().backgroundStatus === 'ready'
@@ -219,10 +199,8 @@ function applyMode(): void {
   // 影を受ける面は写真モードだけ。部屋モードには本物の床があり、そちらが影を受ける。
   // 部屋の主光源は写真モードでは影を落とさない（向きの違う影が 2 つ重なるため）
   photoShadow.group.visible = photo;
-  depthOccluder.group.visible = photo;
-  depthOccluder.frontGroup.visible = photo;
+  photoFurniture.group.visible = photo;
   lighting.setCastShadow(!photo);
-  applyScaling();
 
   // 写真モードは背景を塗らない。塗ると CSS の写真が隠れる
   viewer.scene.background = photo ? null : roomBackground;
@@ -244,66 +222,8 @@ function applyMode(): void {
 }
 
 function applyBackground(): void {
-  const { backgroundUrl, maskUrl, isMasking } = photoState.get();
-  const image = backgroundUrl ? `url("${backgroundUrl}")` : '';
-  viewer.photoLayer.style.backgroundImage = image;
-
-  // 指定している間だけ、同じ写真を塗った形で切り抜いて重ね、色を被せて見せる
-  // （家具を隠すのは、物ごとの見えない板。core/maskRegions.ts）
-  const { maskLayer } = viewer;
-  maskLayer.style.backgroundImage = image;
-  applyMaskImage(maskUrl);
-  // 塗っている間は塗った場所を色付きで見せる（写真の上に写真を重ねても見分けがつかない）
-  maskLayer.classList.toggle('is-editing', isMasking);
-}
-
-/** いま隠す層に当てている切り抜き。差し替えたあとに前のものを解放するために覚えておく */
-let appliedMaskUrl: string | null = null;
-/**
- * 読み込み待ちの切り抜き。読み込み中にまた差し替わったら、古いほうは当てない。
- * undefined は「待っているものが無い」。null は「無し（消す）」を待っている、の意味で区別する
- */
-let pendingMaskUrl: string | null | undefined = undefined;
-
-/**
- * 切り抜きの画像を隠す層に当てる。
- *
- * **先に読み込んでから差し替える。** 読み込む前に差し替えると、読み終わるまでの
- * 一瞬だけ切り抜きが空になり、塗っている間ずっとチラつく（毎フレーム差し替えるため）。
- * 読み込み済みの画像なら、差し替えはその場で終わり途切れない
- */
-function applyMaskImage(url: string | null): void {
-  // いま向かっている先（読み込み待ちがあればそれ、無ければ当てているもの）と同じなら何もしない
-  const heading = pendingMaskUrl === undefined ? appliedMaskUrl : pendingMaskUrl;
-  if (url === heading) return;
-  pendingMaskUrl = url;
-
-  if (!url) {
-    swapMaskImage(null);
-    return;
-  }
-  const image = new Image();
-  image.onload = () => {
-    if (pendingMaskUrl === url) swapMaskImage(url);
-  };
-  image.onerror = () => {
-    if (pendingMaskUrl === url) swapMaskImage(null);
-  };
-  image.src = url;
-}
-
-function swapMaskImage(url: string | null): void {
-  const { maskLayer } = viewer;
-  const maskImage = url ? `url("${url}")` : 'none';
-  maskLayer.style.setProperty('mask-image', maskImage);
-  maskLayer.style.setProperty('-webkit-mask-image', maskImage);
-  // 切り抜きが無い間は出さない（無いと写真がまるごと家具の上に乗る）
-  maskLayer.classList.toggle('has-mask', Boolean(url));
-
-  // 前のものはここで解放する。差し替える前に解放すると、表示中の切り抜きが消える
-  if (appliedMaskUrl?.startsWith('blob:')) URL.revokeObjectURL(appliedMaskUrl);
-  appliedMaskUrl = url;
-  pendingMaskUrl = undefined;
+  const { backgroundUrl } = photoState.get();
+  viewer.photoLayer.style.backgroundImage = backgroundUrl ? `url("${backgroundUrl}")` : '';
 }
 
 /**
@@ -321,43 +241,18 @@ function applyPhotoView(): void {
   viewer.setPhotoFov(vfovDeg);
   applyPhotoCamera(viewer.camera, floorFit, photoCameraHeight());
   viewer.setPhotoView(view);
-  // 手前の物の面は、写真を描いているカメラと同じ所から、手前に表示する範囲の板の奥行きを広げる
-  depthOccluder.followCamera(viewer.camera);
-  depthOccluder.setSource(occluderSource());
-  depthOccluder.setFrontBoxes(frontBoxes());
 }
 
-/**
- * 写真の物に隠さず手前に描く家具（新しく置いて、まだ動かしていないもの）の箱。
- * 切り抜きの板はカメラの方を向き、傾けることもあるので、どの向きでも板が収まる大きさにする
- */
-function frontBoxes(): FrontBox[] {
-  return photoState.get().furniture.filter((item) => item.inFront).map((item) => {
-    const [w, h, d] = item.size;
-    const reach = Math.hypot(w, h);
-    const size: [number, number, number] = isBillboard(item) ? [reach, reach, reach] : [w, h, d];
-    return { position: item.position, size, rotationY: item.rotationY };
-  });
-}
-
-/** 新しい家具を置く場所の、画面の横の位置（NDC）。真ん中。縦の位置は photoState が決める（隠れなければ下から 3 割） */
+/** 新しい家具を置く場所の、画面の横の位置（NDC）。真ん中。縦の位置は photoState が決める（下から 3 割） */
 const PLACEMENT_SCREEN_X = 0;
 
-/** 画面の点（3D を描いている範囲の NDC、-1〜1）に写っている、写真の点 */
-function photoPointOfNdc(x: number, y: number): PhotoPoint {
-  return photoPointAt(photoState.get().view, { u: (x + 1) / 2, v: (1 - y) / 2 });
-}
-
-// 奥行きから家具の位置を出すときの画角。いま写真を描いているカメラのものを使う
+// 家具が写真のどこに写っているかを出すときの画角。いま写真を描いているカメラのものを使う
 setLensSource(() => ({ vfovDeg: viewer.camera.fov, aspect: viewer.camera.aspect }));
-// 室内の寸法を計算してあれば、その点の奥行きに置く。まだなら、立って撮った前提の床に置く。
+// 新しい家具は、写真を撮った高さ・傾き・画角で作った床に置く（撮った高さは写真の解析で見積もる。まだなら立って撮った前提）。
 // 置くときの大きさと、動かしたときに写る大きさを保つ計算も、このカメラで行う
 setPhotoProjection({
   placementAt: (y) => {
-    const x = PLACEMENT_SCREEN_X;
-    const onDepth = depthPointAt(photoPointOfNdc(x, y));
-    if (onDepth) return onDepth;
-    const hit = floorPointOnScreen(viewer.camera, x, y);
+    const hit = floorPointOnScreen(viewer.camera, PLACEMENT_SCREEN_X, y);
     return hit ? [hit.x, hit.y, hit.z] : null;
   },
   screenHeightShare: (position, height) => screenHeightShare(viewer.camera, position, height),
@@ -366,23 +261,12 @@ setPhotoProjection({
 modeState.subscribe(applyMode);
 photoState.subscribe(applyBackground);
 photoState.subscribe(applyPhotoView);
-/**
- * 寸法を合わせている間の見せ方。線を写真の上の層に描く。
- *
- * **家具と影は隠す。** 線を合わせる物が家具に隠れないように。画面を閉じると元どおり出す
- */
-function applyScaling(): void {
-  const { isScaling, scaleLines, selectedScaleLine, view } = photoState.get();
-  const scaling = isPhotoMode() && isScaling;
-  photoFurniture.group.visible = isPhotoMode() && !isScaling;
-  photoShadow.group.visible = isPhotoMode() && !isScaling;
+/** 写真に置いた家具の影を、家具の位置に合わせる */
+function applyPhotoShadow(): void {
   photoShadow.setGrounds(false, groundsOf(photoState.get().furniture));
-  drawScaleLines(viewer.overlayLayer, scaling ? scaleLines : [], selectedScaleLine, view);
 }
-photoState.subscribe(applyScaling);
-modeState.subscribe(applyScaling);
-// 線の層は大きさが変わると中身が消える（画素数を合わせ直すため）。描き直す
-new ResizeObserver(applyScaling).observe(viewer.overlayLayer);
+photoState.subscribe(applyPhotoShadow);
+applyPhotoShadow();
 applyMode();
 applyBackground();
 

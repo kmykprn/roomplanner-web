@@ -27,7 +27,7 @@ import { activeScene, isPhotoMode, modeState } from '@/core/mode';
 import { appState } from '@/core/appState';
 import { releaseFurnitureAssets } from '@/core/modelLibrary';
 import { beginEdit, discardLater, endEdit, recordEdit } from '@/core/editHistory';
-import { photoState, setFramingPhoto, setMasking, setScaling } from '@/core/photoState';
+import { photoState, setFramingPhoto } from '@/core/photoState';
 
 type TabId = 'interior' | 'manage';
 
@@ -802,8 +802,6 @@ export function createBottomSheet(container: HTMLElement, { nav, photoFramePanel
   modeState.subscribe(() => {
     // 写真の拡大・縮小などの途中で部屋に切り替えたら終える。
     // **終えないと 1 本指がそちらに取られたままになり、家具を動かせなくなる**
-    setMasking(false);
-    setScaling(false);
     setFramingPhoto(false);
     activeTab = visibleTabs()[0];
     checked = null;

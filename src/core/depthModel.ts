@@ -45,8 +45,7 @@ function preprocess(image: HTMLImageElement, rotate: boolean): Float32Array {
   canvas.height = INPUT_HEIGHT;
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('canvas が使えません');
-  // なめらかに縮める（精度を確かめたときと同じ縮め方に近づける）。縮め方が違うと奥行き全体の
-  // 倍率が数 % 変わるが、線の長さで倍率を合わせ直すので、寸法の結果には効かない
+  // なめらかに縮める（精度を確かめたときと同じ縮め方に近づける）。縮め方が違うと奥行き全体の倍率が数 % 変わる
   context.imageSmoothingQuality = 'high';
   if (rotate) {
     context.translate(INPUT_WIDTH, 0);

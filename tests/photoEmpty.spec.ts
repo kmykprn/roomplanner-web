@@ -75,32 +75,19 @@ async function photoFields(page: Page) {
       isFramingPhoto: s.isFramingPhoto,
       vfovDeg: s.vfovDeg,
       floorFit: s.floorFit,
-      scaleLines: s.scaleLines.length,
-      selectedScaleLine: s.selectedScaleLine,
-      depthScale: s.depthScale,
       cameraHeight: s.cameraHeight,
-      measure: s.measure.status,
-      maskUrl: s.maskUrl,
       view: s.view,
       furniture: s.furniture.length,
     };
   });
 }
 
-/** 前の写真で計算した値・寸法の線・隠す範囲・家具の操作の履歴・寄った表示があることにする */
+/** 前の写真で計算した値・家具の操作の履歴・寄った表示があることにする */
 async function fillPreviousPhotoData(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    const { photoState, photoScene, addScaleLine, setMaskUrl } = await import('/src/core/photoState.ts');
+    const { photoState, photoScene } = await import('/src/core/photoState.ts');
     const { recordEdit } = await import('/src/core/editHistory.ts');
     photoState.set({ vfovDeg: 50, floorFit: { pitchDeg: 20, rollDeg: 3 }, cameraHeight: 1.1, view: { scale: 2, centerX: 0.4, centerY: 0.6 } });
-    // 2 本足して、2 本目を選んだ状態にする（選んでいる線も初期の 0 ではなくなる）
-    addScaleLine();
-    addScaleLine();
-    const canvas = document.createElement('canvas');
-    canvas.width = 40;
-    canvas.height = 30;
-    canvas.getContext('2d')!.fillRect(0, 0, 10, 10);
-    setMaskUrl(canvas.toDataURL('image/png'));
     const size: [number, number, number] = [0.5, 0.8, 0.5];
     photoScene.add({ id: 'chair', typeId: 'box', name: 'いす', color: '#888888', size, baseSize: size, position: [0, 0, -2], rotationY: 0 });
     recordEdit(photoScene, () => photoScene.update('chair', { rotationY: 0.5 }));
@@ -188,7 +175,7 @@ test.describe('背景の差し替え', () => {
     expect(statuses).toEqual(['loading', 'ready']);
   });
 
-  test('描けない写真に差し替えようとすると「失敗」になり、前の写真と、前の写真の計算・隠す範囲が残る', async ({ page }) => {
+  test('描けない写真に差し替えようとすると「失敗」になり、前の写真と、前の写真の計算が残る', async ({ page }) => {
     await openEmpty(page);
     const previousUrl = await showPhotoA(page);
     await fillPreviousPhotoData(page);
@@ -200,7 +187,7 @@ test.describe('背景の差し替え', () => {
     const after = await photoFields(page);
     expect(after.backgroundStatus).toBe('failed');
     expect(after.backgroundUrl).toBe(previousUrl);
-    // 計算・寸法の線・隠す範囲・寄った表示・家具は、失敗する前のまま
+    // 計算・寄った表示・家具は、失敗する前のまま
     expect({ ...after, backgroundStatus: before.backgroundStatus }).toEqual(before);
     expect(await page.evaluate(async () => (await import('/src/core/editHistory.ts')).canUndo((await import('/src/core/photoState.ts')).photoScene))).toBe(true);
   });
@@ -243,7 +230,7 @@ test.describe('背景の差し替え', () => {
     expect(result.vfovDeg).toBeCloseTo(result.expected, 6);
   });
 
-  test('差し替えると、前の写真の計算・寸法の線・隠す範囲・家具の操作の履歴・寄った表示が片付き、家具は残る', async ({ page }) => {
+  test('差し替えると、前の写真の計算・家具の操作の履歴・寄った表示が片付き、家具は残る', async ({ page }) => {
     await openEmpty(page);
     await showPhotoA(page);
     await fillPreviousPhotoData(page);
@@ -265,19 +252,14 @@ test.describe('背景の差し替え', () => {
     // 焦点距離の無い写真なので、画角は決まっていない
     expect(after.vfovDeg).toBeNull();
     expect(after.floorFit).toEqual(defaults.floorFit);
-    expect(after.scaleLines).toBe(0);
-    expect(after.selectedScaleLine).toBe(0);
-    expect(after.depthScale).toBeNull();
     expect(after.cameraHeight).toBeNull();
-    expect(after.measure).toBe('idle');
-    expect(after.maskUrl).toBeNull();
     expect(after.view).toEqual(defaults.view);
     expect(await page.evaluate(async () => (await import('/src/core/editHistory.ts')).canUndo((await import('/src/core/photoState.ts')).photoScene))).toBe(false);
     expect(after.furniture).toBe(1);
   });
 });
 
-test('開いたときの読み戻し（showBackground）では、写真の計算・寸法の線を捨てない', async ({ page }) => {
+test('開いたときの読み戻し（showBackground）では、写真の計算を捨てない', async ({ page }) => {
   await openEmpty(page);
   await showPhotoA(page);
   await fillPreviousPhotoData(page);

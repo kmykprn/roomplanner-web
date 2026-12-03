@@ -71,8 +71,8 @@ src/
 |---|---|
 | `replaceBackgroundPhoto`（今の `setBackground` を改名） | 家具の写る点を控える → 読み込み中にする → 焦点距離を読む → 写真を縮める → `showBackground` → `resetCalculationsForNewPhoto` → 家具を同じ点に置き直す → `discardPreviousPhotoData` → 縮めた写真を端末に残す。成功したかを返す |
 | `showBackground`（今のまま） | 描けるか確かめて、表示する。描けなければ「失敗」にして前の写真のまま。開いたときの読み戻し（端末に残した、縮めた後の写真）でも使う |
-| `resetCalculationsForNewPhoto`（新規） | 前の写真の計算（画角・床の傾き・寸法の線・奥行き・撮った高さ）を捨て、新しい写真の焦点距離から画角を決め直す |
-| `discardPreviousPhotoData`（新規） | 端末に残した奥行き、家具の操作の履歴、寄った表示、隠す範囲を片付ける |
+| `resetCalculationsForNewPhoto`（新規） | 前の写真の計算（画角・床の傾き・奥行き・撮った高さ。設計した時点では寸法の線も）を捨て、新しい写真の焦点距離から画角を決め直す |
+| `discardPreviousPhotoData`（新規） | 端末に残した奥行き、家具の操作の履歴、寄った表示を片付ける（設計した時点では隠す範囲も） |
 | `furnitureOnPhoto` / `placeOnPhoto`（今のまま） | 家具が写真のどこに写っているかを控える／新しいカメラで同じ点に同じ大きさで写るよう置き直す |
 
 - 拡大・縮小の画面を開くことと、写真の解析を始めることは、ここから外す（画面の流れなので `editorScreen` の役目）

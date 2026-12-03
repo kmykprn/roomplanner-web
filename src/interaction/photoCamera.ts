@@ -4,8 +4,8 @@
  * **利用者がカメラを回すことはしない。** 写真は動かないので、カメラだけ自由に回ると嘘になる。
  * 動かすのは「写真を撮ったときの傾き」に合わせるときだけで、それが core/floorFit.ts の値。
  *
- * 高さは立って撮った高さ（1.4 m）。室内の寸法を計算したあとは、家具を写真の奥行きに合わせて置く
- * （core/depthPlacement.ts）。画角はここでは決めず viewer が持つ（core/viewer.ts）。
+ * 高さは写真の解析で見積もった撮った高さ。見積もる前は立って撮った高さ（1.4 m）（core/depthPlacement.ts の estimateCameraHeight）。
+ * 画角はここでは決めず viewer が持つ（core/viewer.ts）。
  */
 
 import * as THREE from 'three';
@@ -54,7 +54,7 @@ const raycaster = new THREE.Raycaster();
  *
  * 見下ろし角と画角が写真に合っていれば、この点までの距離は
  * 「カメラの高さ ÷ tan(地平線からの角度)」で決まる実際の距離になる。
- * カメラの高さ（1.4 m）だけが仮定。室内の寸法を計算したあとは、この床ではなく奥行きに置く
+ * カメラの高さだけが仮定（写真の解析で見積もる。見積もる前は 1.4 m）
  */
 export function floorPointOnScreen(
   camera: THREE.Camera,

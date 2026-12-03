@@ -17,18 +17,16 @@ import { withCurrentSampleAssets } from '@/config/samples';
 import { appState, type AppState } from '@/core/appState';
 import { editSession } from '@/core/editHistory';
 import { DEFAULT_INTERIOR, DEFAULT_MATS, roomSizeFor } from '@/config/interior';
-import { photoState, resetPhotoState, restoreDepth, setMaskUrl, settledView, showBackground, startAnalysis, type FittedScale, type PhotoState } from '@/core/photoState';
-import { readBackground, readDepth, readMask } from '@/platform/backgroundStore';
+import { photoState, resetPhotoState, restoreDepth, showBackground, startAnalysis, type PhotoState } from '@/core/photoState';
+import { readBackground, readDepth } from '@/platform/backgroundStore';
 import { normalizeFloorFit } from '@/core/floorFit';
-import { normalizeScaleLine, normalizeScaleLines } from '@/core/scaleLine';
 import { photoDataKey, roomDataKey, sceneLibrary, setSaveFlusher, setSceneLoader, touchScene } from '@/core/sceneLibrary';
 import type { PlacedFurniture } from '@/config/furniture';
 
 /** localStorage に残す写真モードの項目。写真そのものは大きいので IndexedDB（backgroundStore.ts） */
 type SavedPhoto = Pick<
   PhotoState,
-  | 'furniture' | 'view' | 'backgroundName' | 'floorFit' | 'vfovDeg' | 'lensFocal35'
-  | 'cameraHeight' | 'scaleLines' | 'depthScale'
+  'furniture' | 'view' | 'backgroundName' | 'floorFit' | 'vfovDeg' | 'lensFocal35' | 'cameraHeight'
 >;
 
 /**
@@ -127,9 +125,6 @@ function applyPhoto(saved: Partial<SavedPhoto> | null, load: number): void {
     lensFocal35: Number.isFinite(saved.lensFocal35) && (saved.lensFocal35 as number) > 0 ? (saved.lensFocal35 as number) : null,
     // 撮った高さ。以前の版の保存には無い（その写真は立って撮った前提の高さのまま。家具もその高さで置いてある）
     cameraHeight: Number.isFinite(saved.cameraHeight) && (saved.cameraHeight as number) > 0 ? (saved.cameraHeight as number) : null,
-    // 寸法の線と、線に合わせた奥行きの直し方。壊れていれば「まだ合わせていない」に戻す
-    scaleLines: restoredScaleLines(saved),
-    depthScale: normalizeFittedScale(saved.depthScale),
     backgroundName: saved.backgroundName ?? null,
     // 写真の名前が残っていれば、前に写真を選んでいた。読み戻す間も写真があるときと同じ画面にする
     backgroundStatus: saved.backgroundName ? 'restoring' : 'idle',
@@ -154,11 +149,7 @@ function applyPhoto(saved: Partial<SavedPhoto> | null, load: number): void {
       }
       if (!(await showBackground(blob))) return;
       if (load !== photoLoad) return;
-      // 隠す場所は写真に付いているものなので、写真が出せたときだけ戻す
-      const mask = await readMask();
-      if (load !== photoLoad) return;
-      if (mask) setMaskUrl(URL.createObjectURL(mask));
-      // 室内の寸法を計算した奥行きも、写真に付いているものなので同じく戻す
+      // 解析した奥行きは写真に付いているものなので、写真が出せたときだけ戻す
       const depthMap = await readDepth();
       if (load !== photoLoad) return;
       if (depthMap) restoreDepth(depthMap);
@@ -169,22 +160,6 @@ function applyPhoto(saved: Partial<SavedPhoto> | null, load: number): void {
       // 読めなくても起動は続ける。写真を選び直せばよい
       giveUp();
     });
-}
-
-/**
- * 寸法の線を読み戻す。線が 1 本だけだったころの保存（scaleLine）も 1 本の一覧として読む
- */
-function restoredScaleLines(saved: Partial<SavedPhoto> & { scaleLine?: unknown }): PhotoState['scaleLines'] {
-  if (saved.scaleLines) return normalizeScaleLines(saved.scaleLines);
-  const single = normalizeScaleLine(saved.scaleLine);
-  return single ? [single] : [];
-}
-
-/** 奥行きの直し方を読み戻す。数でなければ「まだ合わせていない」 */
-function normalizeFittedScale(value: unknown): FittedScale | null {
-  const scale = value as Partial<FittedScale> | null;
-  if (!scale || !Number.isFinite(scale.a) || !Number.isFinite(scale.b)) return null;
-  return { a: scale.a as number, b: scale.b as number, lines: normalizeScaleLines(scale.lines) };
 }
 
 /** 壊れた値が入っていても起動できなくならないよう、読めなければ null にする */
@@ -267,14 +242,11 @@ export function persistPhotoOnChange(): void {
     if (state.backgroundStatus === 'loading' || state.backgroundStatus === 'restoring') return;
     const saved: SavedPhoto = {
       furniture: state.furniture,
-      // 寸法の画面で一時的に寄っている間は、入る前の見え方を残す
-      view: settledView(),
+      view: state.view,
       floorFit: state.floorFit,
       vfovDeg: state.vfovDeg,
       lensFocal35: state.lensFocal35,
       cameraHeight: state.cameraHeight,
-      scaleLines: state.scaleLines,
-      depthScale: state.depthScale,
       backgroundName: state.backgroundStatus === 'ready' ? state.backgroundName : null,
     };
     try {

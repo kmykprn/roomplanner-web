@@ -44,10 +44,7 @@ export interface DragTarget {
    *   floor  … 床の上を滑る（部屋モード）。奥へ行けば小さく写る。何かの上に来たらその上面に載る
    *   level  … 足元の高さの水平な面を滑る（写真モード）。奥へ行っても写る大きさは変えない（3D の大きさのほうを
  *            動かした分だけ変える。core/apparentSize.ts）。高さは変わらない。
-   *            寸法を計算したあとは、足元は置いたときに写真の奥行きで決まっている。
-   *            ドラッグ中に写真の奥行きを拾い直さないのは、足元が物の縁をまたぐたびに
-   *            大きさが急に変わったため。
-   *            **寸法を計算する前もこの面を使う。** 前は画面に沿って動かしていたが、画面の上へ動かすと
+   *            前は画面に沿って動かしていたが、画面の上へ動かすと
    *            奥へ行かずに宙に浮き、奥へ動かしたつもりで手前の家具の上に浮いていた（影が 2 つに見えた）。
    *            高さを変えるのは ↕ の取っ手（interaction/liftHandle.ts）だけ
    *   screen … 画面の面に沿って動く。左右と上下だけで、奥行きは変えない。
@@ -65,7 +62,7 @@ export function createFurnitureDrag(
   cameraControls: CameraControls,
   /**
    * 家具の操作を受け付けるか。
-   * 隠す場所を塗っている間は、同じ 1 本指の動きを筆のほうが使う
+   * 拡大・縮小の画面の間は、同じ 1 本指の動きを写真をずらすほうが使う
    */
   isEnabled: () => boolean = () => true
 ): { dispose(): void; isMoving(): boolean } {
@@ -212,8 +209,6 @@ export function createFurnitureDrag(
     scene.update(draggingId, {
       position,
       ...resized,
-      // 置いた直後に手前に描いていた家具も、動かしたら奥行きで隠す判断に戻す
-      inFront: undefined,
     });
   }
 

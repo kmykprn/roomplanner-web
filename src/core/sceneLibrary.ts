@@ -6,7 +6,7 @@
  * 中身（写真・家具・調整）は id ごとに別の場所にある。
  *
  *   一覧            … localStorage の STORAGE_KEY（JSON、数 KB）
- *   背景の中身      … localStorage の photoDataKey(id)（家具と調整）と IndexedDB（写真・マスク・奥行き。platform/backgroundStore.ts）
+ *   背景の中身      … localStorage の photoDataKey(id)（家具と調整）と IndexedDB（写真・奥行き。platform/backgroundStore.ts）
  *   部屋の中身      … localStorage の roomDataKey(id)（内装と家具）
  *   一覧のアイコン  … IndexedDB（背景も部屋も。backgroundStore の saveThumbnail）
  *
@@ -198,7 +198,7 @@ export function touchScene(id: string): void {
 }
 
 /**
- * 複製する。中身（localStorage の記録と、背景なら写真・マスク・奥行き・アイコン）を写し、
+ * 複製する。中身（localStorage の記録と、背景なら写真・奥行き・アイコン）を写し、
  * 「〜のコピー」の名前で一覧に入れる。開くのは呼ぶ側（openScene）
  */
 export async function duplicateScene(id: string): Promise<SceneEntry | null> {

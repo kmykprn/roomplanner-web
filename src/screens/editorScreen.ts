@@ -18,9 +18,7 @@ import {
   photoState,
   replaceBackgroundPhoto,
   setFramingPhoto,
-  setMasking,
   setPhotoView,
-  setScaling,
   startAnalysis,
   type BackgroundStatus,
 } from '@/core/photoState';
@@ -50,10 +48,6 @@ export interface BackgroundMenuConditions {
   backgroundStatus: BackgroundStatus;
   /** 拡大・縮小の画面に入っている */
   isFramingPhoto: boolean;
-  /** 寸法の画面に入っている */
-  isScaling: boolean;
-  /** 家具を隠す範囲の画面に入っている */
-  isMasking: boolean;
   isFullscreen: boolean;
 }
 
@@ -64,8 +58,8 @@ export interface BackgroundMenuConditions {
  * 写真を読み込んでいる間・読み込めなかったとき・調整の画面に入っている間・全画面の間も出さない
  */
 export function backgroundMenuShownFor(conditions: BackgroundMenuConditions): boolean {
-  const { isPhoto, backgroundStatus, isFramingPhoto, isScaling, isMasking, isFullscreen } = conditions;
-  return isPhoto && backgroundStatus === 'ready' && !isFramingPhoto && !isScaling && !isMasking && !isFullscreen;
+  const { isPhoto, backgroundStatus, isFramingPhoto, isFullscreen } = conditions;
+  return isPhoto && backgroundStatus === 'ready' && !isFramingPhoto && !isFullscreen;
 }
 
 export interface EditorScreenOptions {
@@ -85,8 +79,7 @@ export interface EditorScreen {
 export function createEditorScreen({ viewport }: EditorScreenOptions): EditorScreen {
   /**
    * 写真を選ばせて背景にする。案内のボタンと、［⋯］の「背景の画像を変更」の両方から呼ぶ。
-   * 選んだ直後に表示する範囲を決めてもらい、その間に裏で写真の解析を進める。
-   * 寸法の画面は開かない（解析した奥行きから撮った高さを出すので、寸法を合わせなくても大きさはほぼ合う）
+   * 選んだ直後に表示する範囲を決めてもらい、その間に裏で写真の解析を進める（解析した奥行きから撮った高さを出し、家具の大きさを合わせる）
    */
   async function pickBackgroundPhoto(): Promise<void> {
     const file = await pickImage();
@@ -104,8 +97,6 @@ export function createEditorScreen({ viewport }: EditorScreenOptions): EditorScr
   const menu = createBackgroundEditMenu({
     onChangeBackground: () => void pickBackgroundPhoto(),
     onFrame: () => setFramingPhoto(true),
-    onScale: () => setScaling(true),
-    onMask: () => setMasking(true),
     onRemoveBackground: clearBackground,
   });
   viewport.append(menu.element);
@@ -127,7 +118,7 @@ export function createEditorScreen({ viewport }: EditorScreenOptions): EditorScr
 /**
  * 背景の状態とモードが変わるたびに、案内に命じ直す。
  *
- * 背景の状態の入れ物は、背景と関係ない値（家具を動かした、寸法を変えたなど）が変わっても毎回知らせてくる。
+ * 背景の状態の入れ物は、背景と関係ない値（家具を動かした、など）が変わっても毎回知らせてくる。
  * 家具をドラッグしている間も知らせ続けるので、前回と同じ指示なら何もしない
  */
 function connectGuide(guide: BackgroundPickGuide): void {
@@ -155,13 +146,11 @@ function connectMenu(menu: BackgroundEditMenu, isFullscreen: () => boolean): () 
   let lastShown: boolean | null = null;
 
   function showMenuForBackground(): void {
-    const { backgroundStatus, isFramingPhoto, isScaling, isMasking } = photoState.get();
+    const { backgroundStatus, isFramingPhoto } = photoState.get();
     const shown = backgroundMenuShownFor({
       isPhoto: isPhotoMode(),
       backgroundStatus,
       isFramingPhoto,
-      isScaling,
-      isMasking,
       isFullscreen: isFullscreen(),
     });
     if (shown === lastShown) return;

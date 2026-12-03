@@ -19,7 +19,7 @@ interface FakeGuide {
 /** 作られた［⋯］の偽物。受け取った処理と、命じられた回数を持つ */
 interface FakeMenu {
   element: HTMLElement;
-  handlers: Record<'onChangeBackground' | 'onFrame' | 'onScale' | 'onMask' | 'onRemoveBackground', () => void>;
+  handlers: Record<'onChangeBackground' | 'onFrame' | 'onRemoveBackground', () => void>;
   show: Mock;
   hide: Mock;
 }
@@ -80,15 +80,11 @@ vi.mock('@/core/photoState', async () => {
       backgroundStatus: 'idle',
       furniture: [],
       isFramingPhoto: false,
-      isScaling: false,
-      isMasking: false,
       view: { scale: 1, centerX: 0.5, centerY: 1 },
     }),
     replaceBackgroundPhoto: vi.fn(),
     setPhotoView: vi.fn(),
     setFramingPhoto: vi.fn(),
-    setScaling: vi.fn(),
-    setMasking: vi.fn(),
     clearBackground: vi.fn(),
     startAnalysis: vi.fn(),
   };
@@ -108,9 +104,7 @@ import {
   photoState,
   replaceBackgroundPhoto,
   setFramingPhoto,
-  setMasking,
   setPhotoView,
-  setScaling,
   startAnalysis,
 } from '@/core/photoState';
 import { DEFAULT_PHOTO_VIEW, scaleToSlider, sliderToScale } from '@/core/photoView';
@@ -140,8 +134,6 @@ beforeEach(() => {
     backgroundStatus: 'idle',
     furniture: [],
     isFramingPhoto: false,
-    isScaling: false,
-    isMasking: false,
     view: { scale: 1, centerX: 0.5, centerY: 1 },
   } as never);
   modeState.set({ mode: 'photo' });
@@ -252,7 +244,7 @@ describe('写真を選んで背景にする（pickBackgroundPhoto）', () => {
 
 describe('［⋯］を出すかの判断', () => {
   /** ［⋯］を出す条件がすべてそろった状態 */
-  const shown = { isPhoto: true, backgroundStatus: 'ready', isFramingPhoto: false, isScaling: false, isMasking: false, isFullscreen: false } as const;
+  const shown = { isPhoto: true, backgroundStatus: 'ready', isFramingPhoto: false, isFullscreen: false } as const;
 
   it('写真モードで、写真があり、調整の画面に入っておらず、全画面でないとき、出す', () => {
     expect(backgroundMenuShownFor(shown)).toBe(true);
@@ -268,14 +260,6 @@ describe('［⋯］を出すかの判断', () => {
 
   it('拡大・縮小の画面に入っていれば隠す', () => {
     expect(backgroundMenuShownFor({ ...shown, isFramingPhoto: true })).toBe(false);
-  });
-
-  it('寸法の画面に入っていれば隠す', () => {
-    expect(backgroundMenuShownFor({ ...shown, isScaling: true })).toBe(false);
-  });
-
-  it('家具を隠す範囲の画面に入っていれば隠す', () => {
-    expect(backgroundMenuShownFor({ ...shown, isMasking: true })).toBe(false);
   });
 
   it('全画面なら隠す', () => {
@@ -309,9 +293,9 @@ describe('編集画面の［⋯］の出し分け', () => {
   it('調整の画面に入ると隠し、出るとまた出す', () => {
     setStatus('ready');
     const { menu } = openScreen();
-    photoState.set({ isScaling: true } as never);
+    photoState.set({ isFramingPhoto: true } as never);
     expect(menu.hide).toHaveBeenCalledTimes(1);
-    photoState.set({ isScaling: false } as never);
+    photoState.set({ isFramingPhoto: false } as never);
     expect(menu.show).toHaveBeenCalledTimes(2);
   });
 
@@ -354,18 +338,6 @@ describe('［⋯］の項目を押したとき', () => {
     const { menu } = openScreen();
     menu.handlers.onFrame();
     expect(setFramingPhoto).toHaveBeenCalledWith(true);
-  });
-
-  it('「寸法」で、寸法の画面に入る', () => {
-    const { menu } = openScreen();
-    menu.handlers.onScale();
-    expect(setScaling).toHaveBeenCalledWith(true);
-  });
-
-  it('「家具を隠す範囲」で、家具を隠す範囲の画面に入る', () => {
-    const { menu } = openScreen();
-    menu.handlers.onMask();
-    expect(setMasking).toHaveBeenCalledWith(true);
   });
 
   it('「背景の画像を外す」で、背景の写真を外す', () => {

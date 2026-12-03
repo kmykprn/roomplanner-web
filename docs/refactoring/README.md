@@ -24,8 +24,7 @@
   - 写真あり：家具を選んだとき
   - ［⋯］のメニュー
   - 拡大・縮小
-  - 寸法
-  - 家具を隠す範囲
+  - ~~寸法~~・~~家具を隠す範囲~~（2026-12-03 に外した。下の「5.」）
 - **家具のページ（画面全体に開く）** ※ `ui/modelPanel.ts` の先頭の説明から書き出したもの。実際の画面ではまだ確かめていない
   - 家具の一覧（作成中・失敗のタイルを含む）
   - タイルを押したときのメニュー（2D／3D で置く、編集）
@@ -44,8 +43,8 @@
 | 2 | ホーム（保存した背景・部屋の一覧と保存） | `ui/scenePage`, `ui/sceneHeader`, `ui/nameDialog`, `ui/popupMenu`, `core/sceneLibrary`, `core/persistence`, `platform/backgroundStore` |
 | 3 | 部屋モード（3D の部屋と内装） | `config/room`, `config/interior`, `core/appState`, `scene/room`, `scene/interiorTextures`, `scene/lighting`, `interaction/cameraControls`, `interaction/wallVisibility`, `ui/interiorPanel` |
 | 4 | 写真モード：背景の表示（写真の拡大・ずらし・全画面） | `core/photoView`, `interaction/photoCamera`, `interaction/photoPan`, `interaction/photoZoom`, `ui/photoMenu`, `ui/photoPanel`, `ui/framePanel`, `ui/subScreen`, `ui/photoEmpty`, `ui/fullscreenButton` |
-| 5 | 写真モード：寸法と奥行き（写真から部屋の広さやカメラの傾きを推定する） | `core/photoCalib`, `core/photoCalibModel`, `core/depthModel`, `core/depthPlacement`, `core/floorFit`, `core/exifFocal`, `core/scaleLine`, `core/onnxModel`, `core/onnxWorker`, `interaction/scaleLineDrag`, `ui/scalePanel`, `ui/scaleLineOverlay`, `ui/measureStatus` |
-| 6 | 写真モード：家具を隠す範囲と影 | `core/maskEditor`, `core/maskRegions`, `core/placementVisibility`, `interaction/maskPaint`, `scene/depthOccluder`, `scene/photoShadow`, `ui/maskPanel` |
+| 5 | 写真モード：写真の解析（画角・床の傾き・奥行き・撮った高さ） | `core/photoCalib`, `core/photoCalibModel`, `core/depthModel`, `core/depthPlacement`, `core/floorFit`, `core/exifFocal`, `core/onnxModel`, `core/onnxWorker` |
+| 6 | 写真モード：影 | `scene/photoShadow` |
 | 7 | 家具の配置と操作（部屋モード・写真モード共通） | `config/furniture`, `core/furnitureScene`, `core/editHistory`, `core/apparentSize`, `core/furnitureHeight`, `scene/furniture`, `scene/billboard`, `scene/modelLoader`, `interaction/furnitureDrag`, `interaction/liftHandle`, `ui/sliderRow`, `ui/stepperRow`, `ui/sizeField`, `ui/icons` |
 | 8 | 家具づくり（写真からの切り抜き＝2D、3D モデル生成、家具の保管庫） | `core/cutout`, `core/cutoutModel`, `core/generation`, `core/progress`, `core/engine`, `core/imageResize`, `core/modelLibrary`, `config/samples`, `ui/furniturePage`, `ui/furniturePreview`, `ui/heightStep`, `ui/progressRing`, `ui/previewImage`, `ui/dataWarning`, `ui/productLink`, `platform/picker`, `platform/cutoutCache`, `platform/modelCache`, `platform/previewCache`, `platform/assetCache` |
 | 9 | アカウントと課金 | `platform/auth`, `platform/googleLink`, `platform/api`, `platform/native`, `config/api`, `config/tickets`, `core/wallet`, `ui/loginPanel`, `ui/walletBar`, `ui/ticketSheet` |
@@ -57,9 +56,9 @@
 | ファイル | 行数 | またがっている機能 |
 |---|---|---|
 | `ui/modelPanel.ts` | 1444 | 7（家具を置く）・8（家具づくり）・9（ログインと残り回数） |
-| `core/photoState.ts` | 895 | 4（背景）・5（寸法と奥行き）・6（マスク）・7（写真に置く家具） |
+| `core/photoState.ts` | 895 | 4（背景）・5（写真の解析）・7（写真に置く家具）。行数は寸法と隠す範囲を外す前 |
 | `ui/bottomSheet.ts` | 828 | 3（内装タブ）・7（操作タブ）・8（家具ページの開閉） |
-| `main.ts` | 574 | 1（組み立て）・3・4・6（モードの切り替え、背景とマスクの反映） |
+| `main.ts` | 574 | 1（組み立て）・3・4・6（モードの切り替え、背景と影の反映）。行数は寸法と隠す範囲を外す前 |
 
 ## 2. 部屋モードの部品
 
@@ -109,10 +108,8 @@
 | 6 | 背景の編集メニュー | `ui/photoMenu.ts` |
 | 7 | 調整画面の枠（戻る・題・保存） | `ui/subScreen.ts` |
 | 8 | 拡大・縮小のバー | `ui/framePanel.ts`, `ui/sliderRow.ts` |
-| 9 | 寸法の線（写真の上） | `ui/scaleLineOverlay.ts` |
-| 10 | 寸法の入力欄 | `ui/scalePanel.ts` |
-| 11 | 隠す範囲の道具 | `ui/maskPanel.ts` |
-| 12 | 隠す範囲を塗る写真 | `interaction/maskPaint.ts`, `core/maskEditor.ts` |
+
+9〜12（寸法の線・寸法の入力欄・隠す範囲の道具・隠す範囲を塗る写真）は外した（下の「5.」）。
 
 画面に見えない部品（指の動き・写真の解析・描画の裏側）
 
@@ -120,13 +117,12 @@
 |---|---|---|
 | A | 写真に合わせた 3D のカメラ | `interaction/photoCamera.ts` |
 | B | 写真に寄る・ずらす | `interaction/photoZoom.ts`, `interaction/photoPan.ts` |
-| C | 寸法の線の端を動かす | `interaction/scaleLineDrag.ts` |
 | D | 家具の影 | `scene/photoShadow.ts` |
-| E | 手前の物で家具を隠す面 | `scene/depthOccluder.ts`, `core/maskRegions.ts` |
 | F | 写真の解析（奥行き・画角） | `core/depthModel.ts`, `core/photoCalib.ts` ほか |
-| G | 計算の進み具合（計算中・失敗時だけ出る） | `ui/measureStatus.ts` |
 
-2・9・12・E・F の状態は、どれも `core/photoState.ts` が持っている。
+C（寸法の線の端を動かす）・E（手前の物で家具を隠す面）・G（計算の進み具合）は外した（下の「5.」）。
+
+2・F の状態は、どれも `core/photoState.ts` が持っている。
 
 ## 4. あとでやること：部屋モードを外す（2026-12-03 に決めた）
 
@@ -162,3 +158,27 @@
 
 ほかに、`core/mode.ts`（モードは「部屋」か「写真」）と `core/sceneLibrary.ts`（ホームの一覧の種類）に「部屋」が入っている。
 部屋モードだけのファイルは 8 つ・約 1200 行と、内装の見本画像 12 枚。部屋モードに触れている Playwright のテストは 7 ファイル。
+
+## 5. 寸法と家具を隠す範囲を外した（2026-12-03）
+
+機能としてあっても、利用者が使いこなせないため外した。
+
+### 取り出すとき
+
+- 外す直前のコードは、Git のタグ `scale-mask-last`（コミット `346aa26`）に残す
+- 部屋モードと同じく、コメントアウトや別のフォルダへの移動はしていない
+
+### 一緒になくなったもの
+
+- **奥行きに足元を合わせる置き方。** 寸法の線を引いたときだけ使っていたもの。線を引いていない背景では、もともと使っていない
+- 新しく置いた家具を、動かすまで写真の物の手前に描く仕組み（隠す範囲があるときだけ意味があった）
+- 写真の解析の進み具合の表示（寸法の画面の中にだけ出していた）
+
+### 残したもの
+
+- 写真の解析（画角・床の傾き・奥行き・撮った高さ）。家具は、解析した撮った高さ・傾き・画角で作った床の面に置く
+
+### 端末に残っている前の版のデータ
+
+- 保存した寸法の線と奥行きの直し方は、読み込まずに無視する（書き直しもしない）
+- 隠す範囲の塗った形（IndexedDB の `mask`）は、読み込まない。背景を消すときだけ一緒に消す。複製するときは写さない

@@ -6,14 +6,12 @@ import { createBackgroundEditMenu } from '@/components/photo/backgroundEditMenu'
  * 編集画面から言われたとおりに［⋯］を出し入れするだけで、背景の状態もモードも自分では見ない
  */
 
-const LABELS = ['背景の画像を変更', '拡大・縮小', '寸法', '家具を隠す範囲', '背景の画像を外す'];
+const LABELS = ['背景の画像を変更', '拡大・縮小', '背景の画像を外す'];
 
 function setup() {
   const handlers = {
     onChangeBackground: vi.fn(),
     onFrame: vi.fn(),
-    onScale: vi.fn(),
-    onMask: vi.fn(),
     onRemoveBackground: vi.fn(),
   };
   const menu = createBackgroundEditMenu(handlers);
@@ -58,8 +56,6 @@ describe('［⋯］のボタンと背景の編集メニュー', () => {
   it.each([
     ['背景の画像を変更', 'onChangeBackground'],
     ['拡大・縮小', 'onFrame'],
-    ['寸法', 'onScale'],
-    ['家具を隠す範囲', 'onMask'],
     ['背景の画像を外す', 'onRemoveBackground'],
   ] as const)('「%s」を押すと、作るときに渡した %s が 1 回だけ呼ばれる', (label, handlerName) => {
     const { menu, handlers, button, items } = setup();

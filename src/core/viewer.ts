@@ -34,18 +34,6 @@ export interface Viewer {
    */
   photoLayer: HTMLElement;
   /**
-   * 隠す場所の層。キャンバスの**上**に、写真をマスクで切り抜いて重ねる。
-   * 位置・大きさ・引き伸ばし方は写真の層とまったく同じにする。ずれると、
-   * 隠した縁だけ写真が二重に見える
-   */
-  maskLayer: HTMLElement;
-  /**
-   * 写真の上に線や点を描く層。**いちばん上**に重ねる。床に合わせる四隅とマス目を描く。
-   * 3D ではなく写真の座標で描くものなので、キャンバスに描かず別の層にしている。
-   * 指の操作はキャンバスに通す（pointer-events: none）
-   */
-  overlayLayer: HTMLCanvasElement;
-  /**
    * 写真の縦横比を教える。null で写真なし（部屋モード）。
    *
    * 描くのはいつも画面いっぱい。写真は画面を覆うように敷き、縦横比が違ってはみ出た分は
@@ -100,8 +88,7 @@ function fovForDrawHeight(drawHeight: number, containerHeight: number): number {
 export function createViewer(container: HTMLElement): Viewer {
   // alpha: true は写真モードのため。背景を CSS で敷いた写真に透かす。
   // 部屋モードは scene.background を色で塗るので、見た目は変わらない
-  // stencil: 新しく置いた家具を写真の物に隠さず手前に描くのに使う（scene/depthOccluder.ts）。three.js の既定は持たない
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // モバイルで 3x は重いので上限を 2 に
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -111,15 +98,10 @@ export function createViewer(container: HTMLElement): Viewer {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
 
-  // 写真はキャンバスの下に敷く。キャンバスは alpha: true なので透けて見える。
-  // 隠す場所の層はキャンバスの上。指の操作はキャンバスに通す（pointer-events: none）
+  // 写真はキャンバスの下に敷く。キャンバスは alpha: true なので透けて見える
   const photoLayer = document.createElement('div');
   photoLayer.className = 'viewport__photo';
-  const maskLayer = document.createElement('div');
-  maskLayer.className = 'viewport__mask';
-  const overlayLayer = document.createElement('canvas');
-  overlayLayer.className = 'viewport__overlay';
-  container.append(photoLayer, renderer.domElement, maskLayer, overlayLayer);
+  container.append(photoLayer, renderer.domElement);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(THEME.background);
@@ -179,7 +161,7 @@ export function createViewer(container: HTMLElement): Viewer {
 
     // キャンバスと写真の層を、同じ大きさ・同じ場所に重ねる。
     // 入れ物の中央に寄せる（CSS の 100% 指定より、ここで入れる値が優先される）
-    for (const element of [renderer.domElement, photoLayer, maskLayer, overlayLayer]) {
+    for (const element of [renderer.domElement, photoLayer]) {
       const style = element.style;
       style.position = 'absolute';
       style.left = `${(width - drawWidth) / 2}px`;
@@ -187,11 +169,6 @@ export function createViewer(container: HTMLElement): Viewer {
       style.width = `${drawWidth}px`;
       style.height = `${drawHeight}px`;
     }
-
-    // 線の層は CSS の大きさとは別に、描く画素数も端末に合わせる（合わせないと線がぼやける）
-    const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
-    overlayLayer.width = Math.round(drawWidth * pixelRatio);
-    overlayLayer.height = Math.round(drawHeight * pixelRatio);
 
     // カメラは写真の全体に合わせる（縦横比も画角も写真のもの）。見える範囲は applyPhotoView で切り取る。
     // 既定の画角は「写真の高さ全体が入れ物の高さに入ったとき」が基準。全体を収めるときは描く高さがそのまま写真の高さ
@@ -213,7 +190,6 @@ export function createViewer(container: HTMLElement): Viewer {
     if (!view) {
       camera.clearViewOffset(); // updateProjectionMatrix も中で呼ばれる
       setImageFit(photoLayer, '', '');
-      setImageFit(maskLayer, '', '');
       return;
     }
 
@@ -232,22 +208,14 @@ export function createViewer(container: HTMLElement): Viewer {
     const size = `${drawWidth / width}px ${drawHeight / height}px`;
     const position = `${(-x * drawWidth) / width}px ${(-y * drawHeight) / height}px`;
     setImageFit(photoLayer, size, position);
-    setImageFit(maskLayer, size, position);
   }
 
   /**
    * 写真の引き伸ばし方を層に入れる。
-   * マスクの層は、写真（background）と切り抜き（mask）の両方を同じ値で動かす。
-   * mask-* は Safari では接頭辞付きでしか効かない版があるので、両方入れる
    */
   function setImageFit(element: HTMLElement, size: string, position: string): void {
-    const style = element.style;
-    style.backgroundSize = size;
-    style.backgroundPosition = position;
-    for (const prefix of ['', '-webkit-']) {
-      style.setProperty(`${prefix}mask-size`, size);
-      style.setProperty(`${prefix}mask-position`, position);
-    }
+    element.style.backgroundSize = size;
+    element.style.backgroundPosition = position;
   }
 
   // コンテナのサイズ変化に追従する（画面回転・アドレスバーの伸縮に対応）
@@ -269,8 +237,6 @@ export function createViewer(container: HTMLElement): Viewer {
     camera,
     canvas: renderer.domElement,
     photoLayer,
-    maskLayer,
-    overlayLayer,
     setContentAspect(aspect) {
       // 角をドラッグするたびに呼ばれる。変わっていないなら測り直さない
       if (contentAspect === aspect) return;
@@ -305,8 +271,6 @@ export function createViewer(container: HTMLElement): Viewer {
       renderer.dispose();
       renderer.domElement.remove();
       photoLayer.remove();
-      maskLayer.remove();
-      overlayLayer.remove();
     },
   };
 }
