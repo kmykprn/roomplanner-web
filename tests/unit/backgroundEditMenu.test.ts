@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createBackgroundEditMenu } from '@/components/backgroundEditMenu';
+import { createBackgroundEditMenu } from '@/components/photo/backgroundEditMenu';
 
 /**
- * 写真の右上の［⋯］と、背景の編集メニュー（components/backgroundEditMenu.ts）。
+ * 写真の右上の［⋯］と、背景の編集メニュー（components/photo/backgroundEditMenu.ts）。
  * 編集画面から言われたとおりに［⋯］を出し入れするだけで、背景の状態もモードも自分では見ない
  */
 
