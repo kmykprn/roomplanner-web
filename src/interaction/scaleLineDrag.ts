@@ -9,7 +9,7 @@
 
 import { photoState, selectScaleLine, updateScaleLine } from '@/core/photoState';
 import { photoPointAt } from '@/core/photoView';
-import { endsOnScreen } from '@/ui/scaleLineOverlay';
+import { endsOnScreen } from '@/components/photo/scaleLineOverlay';
 
 /** 丸をこれだけ外して押しても掴める（CSS px）。指先は丸より大きい */
 const GRAB_DISTANCE = 32;

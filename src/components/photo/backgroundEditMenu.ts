@@ -3,7 +3,7 @@
  *
  *   背景の画像を変更                  … 画像を選び直す
  *   拡大・縮小                        … components/photo/photoFramePanel.ts（下のパネルに出す。ui/photoPanel.ts）
- *   寸法                              … ui/scalePanel.ts
+ *   寸法                              … components/photo/photoScalePanel.ts
  *   家具を隠す範囲                    … ui/maskPanel.ts
  *   背景の画像を外す                  … 赤い文字（取り消せない）
  *

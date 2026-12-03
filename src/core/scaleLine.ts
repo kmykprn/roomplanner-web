@@ -41,6 +41,21 @@ export function defaultLine(region: VisibleRegion, index = 0): ScaleLine {
   };
 }
 
+/** 長さの欄で受け付ける範囲（cm） */
+export const LENGTH_LIMITS_CM = { min: 5, max: 2000 };
+
+/**
+ * 長さの欄に入れた文字（cm）を、線の長さ（m）に直す。
+ * 空・数でない・受け付ける範囲（5〜2000 cm）の外なら null（その線は計算に使わない）
+ */
+export function lengthFromInput(text: string): number | null {
+  if (text.trim() === '') return null;
+  const centimetres = Number(text);
+  if (!Number.isFinite(centimetres)) return null;
+  if (centimetres < LENGTH_LIMITS_CM.min || centimetres > LENGTH_LIMITS_CM.max) return null;
+  return centimetres / 100;
+}
+
 /** 長さの入った線だけ */
 export function measuredLines(lines: ScaleLine[]): (ScaleLine & { length: number })[] {
   return lines.filter((line): line is ScaleLine & { length: number } => line.length !== null);

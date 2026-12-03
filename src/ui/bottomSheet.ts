@@ -150,9 +150,11 @@ export interface BottomSheetOptions {
   nav: NavFooterHandlers;
   /** 写真モードの拡大・縮小の画面。編集画面（screens/editorScreen.ts）が作る */
   photoFramePanel: HTMLElement;
+  /** 写真モードの寸法の画面。編集画面が作る */
+  photoScalePanel: HTMLElement;
 }
 
-export function createBottomSheet(container: HTMLElement, { nav, photoFramePanel }: BottomSheetOptions): BottomSheet {
+export function createBottomSheet(container: HTMLElement, { nav, photoFramePanel, photoScalePanel }: BottomSheetOptions): BottomSheet {
   // 起動時のタブは、起動時のモードの最初のタブ（写真モードなら「背景」）
   let activeTab: TabId = (isPhotoMode() ? PHOTO_TABS : ROOM_TABS)[0];
 
@@ -207,7 +209,7 @@ export function createBottomSheet(container: HTMLElement, { nav, photoFramePanel
     modelPanel.showHome();
     modelPanel.setPlacing(true);
   }
-  const photoPanel = createPhotoPanel({ framePanel: photoFramePanel });
+  const photoPanel = createPhotoPanel({ framePanel: photoFramePanel, scalePanel: photoScalePanel });
   const interiorPanel = createInteriorPanel();
 
   function visibleTabs(): TabId[] {
