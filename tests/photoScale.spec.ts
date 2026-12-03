@@ -260,3 +260,35 @@ test('線の端を押してなぞる間だけ、指の上に拡大鏡が出て�
   await page.mouse.up();
   await expect(loupe).toBeHidden();
 });
+
+test('縦長の写真で線の端を下へなぞっても、端は下のパネルの手前で止まり、見えたまま', async ({ page }) => {
+  await openWithPhoto(page);
+  // 縦長の写真にする（写真の上下が画面の外に切り落とされる）
+  await page.evaluate(async () => (await import('/src/core/photoState.ts')).photoState.set({ backgroundAspect: 3 / 4 }));
+  await enterScale(page);
+  const [line] = (await stateOf(page)).scaleLines;
+  const screenOf = (point: { x: number; y: number }) =>
+    page.evaluate(async (point) => {
+      const { photoState } = await import('/src/core/photoState.ts');
+      const { screenPointOf } = await import('/src/core/photoView.ts');
+      return screenPointOf(photoState.get().view, point);
+    }, point);
+  const box = (await page.locator('.viewport canvas').first().boundingBox())!;
+  const sheetTop = (await page.locator('.sheet').first().boundingBox())!.y;
+  const start = await screenOf(line.a);
+  const x = box.x + start.u * box.width;
+  const y = box.y + start.v * box.height;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 10; step += 1) await page.mouse.move(x, y + step * 40);
+  await page.mouse.up();
+
+  const [moved] = (await stateOf(page)).scaleLines;
+  const end = await screenOf(moved.a);
+  const endY = box.y + end.v * box.height;
+  // 下のパネルの上の縁から、端の十字の腕（10px）ぶん内側で止まる
+  expect(endY).toBeLessThanOrEqual(sheetTop - 10 + 0.5);
+  expect(endY).toBeGreaterThan(sheetTop - 10 - 2);
+  // 写真の中でもある（写真の下の縁まで行っていない）
+  expect(moved.a.y).toBeLessThan(1);
+});

@@ -15,7 +15,7 @@
 
 import { photoState, selectScaleLine, updateScaleLine } from '@/core/photoState';
 import { photoPointAt, type PhotoPoint } from '@/core/photoView';
-import { endsOnScreen } from '@/components/photo/scaleLineOverlay';
+import { CROSS_ARM, endsOnScreen } from '@/components/photo/scaleLineOverlay';
 
 /** 端からこれだけ離れて押しても掴める（CSS px）。端の印は小さいが、指先は大きいので広く取る */
 const GRAB_DISTANCE = 32;
@@ -39,7 +39,17 @@ export interface ScaleLineDragState {
 export interface ScaleLineDragOptions {
   /** 端を掴んだ・動かしたときに今の様子を、離したときに null を知らせる */
   onDrag?: (drag: ScaleLineDragState | null) => void;
+  /**
+   * 画面に見えている範囲（キャンバスの左上からの CSS px）。端はこの中にしか動かさない。
+   * 渡さなければキャンバス全体
+   */
+  visibleArea?: () => { left: number; top: number; right: number; bottom: number };
 }
+
+/**
+ * 見えている範囲の縁から、端をこれだけ内側で止める（CSS px）。端の十字の腕の長さと同じにして、十字が切れないようにする
+ */
+const EDGE_INSET = CROSS_ARM;
 
 export function createScaleLineDrag(canvas: HTMLElement, isActive: () => boolean, options: ScaleLineDragOptions = {}): void {
   /** 掴んでいる指・線・端。掴んでいなければ null */
@@ -118,8 +128,14 @@ export function createScaleLineDrag(canvas: HTMLElement, isActive: () => boolean
       return;
     }
     const at = locate(event);
-    const point = photoPointAt(photoState.get().view, { u: at.u, v: at.v });
-    // 写真の外には出さない。出すと端が掴めなくなる
+    // 見えている範囲の中で止める。写真の上下や左右が画面の外に切り落とされていたり、
+    // 下のパネルが写真に重なっていたりするので、写真の中に止めるだけでは端が見えなくなる（掴めなくなる）
+    const rect = canvas.getBoundingClientRect();
+    const area = options.visibleArea?.() ?? { left: 0, top: 0, right: rect.width, bottom: rect.height };
+    const x = clampBetween(at.x, area.left + EDGE_INSET, area.right - EDGE_INSET);
+    const y = clampBetween(at.y, area.top + EDGE_INSET, area.bottom - EDGE_INSET);
+    const point = photoPointAt(photoState.get().view, { u: x / rect.width, v: y / rect.height });
+    // 写真の外にも出さない
     const end = { x: clamp01(point.x), y: clamp01(point.y) };
     updateScaleLine(grabbed.index, { [grabbed.end]: end });
     notifyDrag({ x: at.x, y: at.y }, end);
@@ -139,5 +155,9 @@ export function createScaleLineDrag(canvas: HTMLElement, isActive: () => boolean
 }
 
 function clamp01(value: number): number {
-  return Math.min(1, Math.max(0, value));
+  return clampBetween(value, 0, 1);
+}
+
+function clampBetween(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }

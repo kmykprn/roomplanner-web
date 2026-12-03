@@ -176,3 +176,36 @@ describe('端を動かしている間の知らせ（拡大鏡のため）', () =
     expect(onDrag).not.toHaveBeenCalled();
   });
 });
+
+describe('端を動かせる範囲（見えている範囲の中）', () => {
+  /** 下の 50px が下のパネルに隠れている、として作り直す */
+  function withVisibleArea(): void {
+    canvas.remove();
+    canvas = document.createElement('canvas');
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: WIDTH, height: HEIGHT, right: WIDTH, bottom: HEIGHT, x: 0, y: 0, toJSON: () => ({}) });
+    canvas.setPointerCapture = vi.fn();
+    document.body.append(canvas);
+    createScaleLineDrag(canvas, () => true, { onDrag, visibleArea: () => ({ left: 0, top: 0, right: WIDTH, bottom: HEIGHT - 50 }) });
+  }
+
+  it('見えている範囲の下の縁より下へなぞっても、端は縁から 10px 内側で止まる（下のパネルに隠れない）', () => {
+    withVisibleArea();
+    send('pointerdown', 1, END_A);
+    send('pointermove', 1, { x: 100, y: 290 });
+    expect(movedEndA()).toEqual({ x: 0.25, y: (HEIGHT - 50 - 10) / HEIGHT });
+  });
+
+  it('左右と上の縁でも、縁から 10px 内側で止まる（端の十字が切れない）', () => {
+    withVisibleArea();
+    send('pointerdown', 1, END_A);
+    send('pointermove', 1, { x: -30, y: -30 });
+    expect(movedEndA()).toEqual({ x: 10 / WIDTH, y: 10 / HEIGHT });
+  });
+
+  it('拡大鏡に知らせる指の位置は、止めた端ではなく指そのものの位置', () => {
+    withVisibleArea();
+    send('pointerdown', 1, END_A);
+    send('pointermove', 1, { x: 100, y: 290 });
+    expect(onDrag).toHaveBeenLastCalledWith(expect.objectContaining({ finger: { x: 100, y: 290 } }));
+  });
+});
