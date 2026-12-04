@@ -229,7 +229,25 @@ function showScaleLoupe(drag: ScaleLineDragState | null): void {
 }
 
 // 大きさを合わせる。合わせている姿のときだけ効く。線の両端を動かす
-createScaleLineDrag(viewer.canvas, () => isPhotoMode() && photoState.get().isScaling, { onDrag: showScaleLoupe });
+/**
+ * キャンバスのうち、画面に見えている範囲（キャンバスの左上からの CSS px）。
+ * 下のパネルは角を丸めて写真に少し重ねているので、重なっているぶんは見えないものとして除く（全画面では消えている）
+ */
+function visibleCanvasArea(): { left: number; top: number; right: number; bottom: number } {
+  const rect = viewer.canvas.getBoundingClientRect();
+  let bottom = rect.height;
+  for (const sheet of document.querySelectorAll<HTMLElement>('.sheet')) {
+    const sheetRect = sheet.getBoundingClientRect();
+    if (sheetRect.height > 0 && sheetRect.top < rect.bottom) bottom = Math.min(bottom, sheetRect.top - rect.top);
+  }
+  return { left: 0, top: 0, right: rect.width, bottom };
+}
+
+createScaleLineDrag(viewer.canvas, () => isPhotoMode() && photoState.get().isScaling, {
+  onDrag: showScaleLoupe,
+  // 端は見えている範囲の中にしか動かさない（下のパネルの下や、切り落とされた写真の上下に入ると見えなくなる）
+  visibleArea: visibleCanvasArea,
+});
 // 表示する範囲を調整している間は、1 本指で写真をずらす
 createPhotoPan(viewer.canvas, () => isPhotoMode() && photoState.get().isFramingPhoto);
 
